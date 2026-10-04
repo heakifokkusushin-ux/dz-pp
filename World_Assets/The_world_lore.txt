@@ -1,0 +1,1265 @@
+# OVERLORD NEW WORLD
+
+## Four Kingdoms Lore & Adventurer Guild Reference
+
+### Project Scope
+
+This document focuses on the four nations used by the osu!DZ Guild system:
+
+1. Re-Estize Kingdom
+2. Baharuth Empire
+3. Sorcerer Kingdom
+4. Roble Holy Kingdom
+
+The information is based primarily on the Overlord light-novel continuity, with detailed cross-referencing against the available Overlord lore indexes. Where the source material does not establish a fact clearly, that distinction is maintained rather than inventing canon.
+
+This document contains major light-novel spoilers through Volume 16.
+
+---
+
+# 1. THE NEW WORLD — REGIONAL OVERVIEW
+
+The four project kingdoms occupy an important portion of the known New World.
+
+The central political area is dominated by:
+
+* Re-Estize Kingdom
+* Baharuth Empire
+* Sorcerer Kingdom
+* Roble Holy Kingdom
+* Slane Theocracy
+* Argland Council State
+* the territories around the Great Forest of Tob
+* the Azerlisia Mountains
+* Katze Plains
+* Abelion Hills
+
+The Re-Estize Kingdom historically occupied the western side of the Azerlisia Mountains. The Baharuth Empire occupied the eastern side. The Sorcerer Kingdom later emerged around Nazarick and E-Rantel, while the Roble Holy Kingdom existed southwest of Re-Estize.
+
+The geography is extremely important because the political relationships between the four project nations are largely determined by geography.
+
+A simplified relationship is:
+
+```text
+                         ARGland Council State
+                                  |
+                                  |
+                    RE-ESTIZE KINGDOM
+                     /             \
+                    /               \
+          ROBLE HOLY             AZERLISIA
+           KINGDOM               MOUNTAINS
+                |                     |
+                |                     |
+          ABELION HILLS        SORCERER KINGDOM
+                |                     |
+                |                KATZE PLAINS
+                |                     |
+          SLANE THEOCRACY        BAHARUTH EMPIRE
+```
+
+This should not be treated as a geographically exact modern political map. Overlord's maps show a larger regional arrangement, and borders change as the story progresses.
+
+A light-novel-era New World map identifies Re-Estize, Roble Holy Kingdom, Baharuth Empire, Katze Plains, the Azerlisia Mountains, Nazarick, E-Rantel and other major geographical features.
+
+---
+
+# 2. THE FOUR NATIONS AT A GLANCE
+
+| Nation             | Historical Identity                | Government                               | Major Geographic Feature             | Adventurer Culture                  | Current LN Status                      |
+| ------------------ | ---------------------------------- | ---------------------------------------- | ------------------------------------ | ----------------------------------- | -------------------------------------- |
+| Re-Estize Kingdom  | Traditional human feudal kingdom   | Monarchy + powerful nobles               | Katze Plains / Great Forest frontier | Strong and politically influential  | Dissolved                              |
+| Baharuth Empire    | Centralized reformist human empire | Strong imperial monarchy                 | Eastern side of Azerlisia Mountains  | Smaller, increasingly declining     | Sorcerer Kingdom vassal                |
+| Sorcerer Kingdom   | New undead/non-human state         | Absolute monarchy                        | E-Rantel, Nazarick, Katze territory  | Reorganized into explorers          | Active                                 |
+| Roble Holy Kingdom | Defensive human religious state    | Holy King + religious/noble institutions | Great Wall / Abelion Hills           | Less prominent than military orders | Heavily influenced by Sorcerer Kingdom |
+
+The most important design principle is that these are not four variations of the same kingdom.
+
+They have radically different cultures.
+
+Re-Estize represents the traditional adventurer-and-nobility model.
+
+Baharuth represents centralized modernization.
+
+Sorcerer Kingdom represents Ainz's attempt to redefine civilization and the adventurer profession.
+
+Roble represents a militarized religious frontier civilization whose society has been shaped by constant demi-human invasion.
+
+---
+
+# 3. RE-ESTIZE KINGDOM
+
+## 3.1 Identity
+
+The Re-Estize Kingdom was a large human kingdom west of the Azerlisia Mountains.
+
+It had an estimated population of approximately nine million and was historically one of the major human nations neighboring Nazarick.
+
+Its territory was considerably larger than that of some neighboring nations, but political power was fragmented between the royal family and powerful nobles.
+
+The Kingdom should therefore be understood as a decentralized feudal state rather than a unified centralized government.
+
+---
+
+## 3.2 Government
+
+The official ruler was the King of Re-Estize.
+
+However, the king did not possess unrestricted control over the entire country.
+
+Two major political blocs existed:
+
+### Royal Faction
+
+Centered around:
+
+* King Ramposa III
+* Prince Zanac
+* Princess Renner
+* Gazef Stronoff
+* royal loyalists
+
+### Noble Faction
+
+Centered around the powerful aristocrats who controlled large territories, armies and political influence.
+
+This division severely weakened the country's ability to act as one unified state.
+
+The political struggle between the Royal and Noble factions is one of the most important background elements of the Kingdom.
+
+---
+
+# 4. RE-ESTIZE GEOGRAPHY
+
+Important locations include:
+
+### Royal Capital — Re-Estize
+
+The political center of the kingdom.
+
+The capital was old and comparatively poorly maintained in many areas. The upper-class districts were considerably better maintained than the poorer sections.
+
+The city also contained:
+
+* Royal Palace / Ro-Lente Castle
+* Adventurer's Guild
+* Magic-related institutions
+* noble residences
+* Eight Fingers operations
+* commercial districts
+
+The city eventually became the site of the major conflict with Jaldabaoth and later the final destruction of the Kingdom.
+
+---
+
+## 4.1 E-Rantel
+
+E-Rantel is arguably the most important city for your Guild system.
+
+Historically it was a fortress city of Re-Estize located near the Empire and the Katze Plains.
+
+It was simultaneously:
+
+* military fortress
+* trade center
+* adventurer center
+* border city
+* pharmaceutical center
+* staging point for military operations
+
+E-Rantel had three major defensive walls.
+
+The outer section was associated with military defense.
+
+The middle area contained civilian districts and the Adventurer's Guild.
+
+The innermost section contained important administrative facilities and protected resources.
+
+This makes E-Rantel an excellent canonical model for your Guild hub.
+
+---
+
+## 4.2 Carne Village
+
+Carne Village was originally a small frontier settlement inside Re-Estize.
+
+Its importance came from its location near:
+
+* the Great Forest of Tob
+* the Empire
+* Nazarick
+* the frontier of the Kingdom
+
+The village became historically important because Ainz encountered it immediately after arriving in the New World.
+
+It eventually became associated with the Sorcerer Kingdom rather than the former Re-Estize government.
+
+For your system, Carne represents the opposite end of the adventurer ecosystem from E-Rantel:
+
+E-Rantel = professional adventurer hub.
+
+Carne = frontier settlement / expedition starting point.
+
+---
+
+# 5. RE-ESTIZE AND THE KATZE PLAINS
+
+The Katze Plains were the traditional battlefield between Re-Estize and Baharuth.
+
+The two nations conducted recurring wars there.
+
+The plains became a geographic and psychological symbol of the Kingdom–Empire conflict.
+
+The area eventually became infamous for the Massacre at Katze Plains and subsequently came under Sorcerer Kingdom control.
+
+For your world design, Katze should be considered:
+
+* former war zone
+* dangerous wilderness
+* undead territory
+* historical battlefield
+* border region
+* major source of adventurer danger
+
+It is not simply "another field."
+
+---
+
+# 6. RE-ESTIZE ADVENTURERS
+
+Re-Estize has the strongest demonstrated adventurer culture among the four project nations before the rise of the Sorcerer Kingdom.
+
+The Kingdom had roughly 3,000 adventurers according to the detailed lore reference, with approximately 600 at Platinum rank or higher.
+
+Important adventurer groups included:
+
+### Blue Roses
+
+Adamantite-ranked group.
+
+Members include:
+
+* Lakyus
+* Gagaran
+* Evileye
+* Tia
+* Tina
+
+Blue Roses became one of the Kingdom's most famous adventurer teams.
+
+They also became directly involved in the campaign against Eight Fingers.
+
+### Red Drop
+
+Another Adamantite-ranked group.
+
+Led by Azuth Aindra.
+
+It operated in the northern portion of the Kingdom and occasionally performed missions outside the Kingdom.
+
+### Darkness
+
+Originally operated from E-Rantel under the identity of Momon.
+
+It became the Kingdom's third Adamantite-ranked group.
+
+This group is especially important because its rise demonstrates how the Guild can elevate a newly established adventurer group through major achievements.
+
+### Other Groups
+
+Other known Kingdom adventurer groups include:
+
+* Sky Wolf
+* Kralgra
+* Swords of Darkness
+* Four Armaments
+* Marquis Raeven's adventurer team
+* Brita's group
+
+---
+
+# 7. RE-ESTIZE ADVENTURER'S GUILD
+
+The Adventurer's Guild is fundamentally an independent organization rather than a normal military branch.
+
+Its responsibilities include:
+
+* accepting requests
+* verifying requests
+* determining difficulty
+* assigning appropriate adventurer ranks
+* publishing requests
+* mediating between clients and adventurers
+* collecting monster information
+* coordinating adventurers during emergencies
+
+Guilds exist in sufficiently large cities, with individual guildmasters overseeing local operations. The basic adventurer/rank system is shared across national boundaries.
+
+An important detail for your project:
+
+The Guild is politically neutral in principle.
+
+Adventurers are not supposed to become ordinary soldiers in political conflicts.
+
+This creates an important distinction:
+
+```text
+Monster threat
+      ↓
+Adventurer Guild
+      ↓
+Quest
+      ↓
+Adventurer party
+```
+
+versus:
+
+```text
+Kingdom war
+      ↓
+Military
+      ↓
+Army
+```
+
+The distinction is not absolute.
+
+Exceptional threats can cause Guilds to cooperate with governments.
+
+---
+
+# 8. RE-ESTIZE GUILDMASTER
+
+The Royal Capital's Guildmaster was a former Mithril-ranked adventurer.
+
+She followed the Guild's political neutrality principles but was capable of mobilizing adventurers when the city faced an exceptional threat.
+
+During the Jaldabaoth crisis, she authorized cooperation between adventurers and the Kingdom because the situation was considered exceptional.
+
+This is useful for your Guild system because it establishes an important lore rule:
+
+A Guildmaster is not merely a receptionist.
+
+The Guildmaster is:
+
+* administrator
+* crisis coordinator
+* quest authority
+* ranking authority
+* mediator
+* representative of the adventurer organization
+
+---
+
+# 9. RE-ESTIZE — MAJOR ADVENTURER EVENTS
+
+Important adventurer-related events include:
+
+### Carne Village Crisis
+
+Ainz's first major interaction with the human population.
+
+### E-Rantel Cemetery Incident
+
+Zurrernorn attempted to create an undead crisis.
+
+Momon and Nabe became involved.
+
+### Vampire Incident
+
+The Adventurer's Guild dispatched adventurer groups against a powerful vampire.
+
+Darkness ultimately became Adamantite-ranked afterward.
+
+### Eight Fingers Campaign
+
+Blue Roses and other forces became involved in destroying the criminal organization's operations.
+
+### Jaldabaoth Crisis
+
+The Guild temporarily abandoned strict neutrality because of the exceptional scale of the threat.
+
+These events establish a useful model for your own Guild quests:
+
+```text
+Routine quests
+      ↓
+Regional threats
+      ↓
+Major monster incident
+      ↓
+Guild-wide emergency
+      ↓
+National emergency
+```
+
+---
+
+# 10. RE-ESTIZE — RELATION WITH BAHARUTH
+
+This was the defining international relationship of the Kingdom.
+
+The Kingdom and Empire fought annual wars around Katze Plains.
+
+The Empire had a more centralized military and professional soldiers.
+
+The Kingdom compensated with a larger population and larger manpower pool.
+
+The Empire's long-term objective was to gradually weaken the Kingdom rather than immediately commit to a catastrophic total war.
+
+Despite their rivalry, the two countries could cooperate when facing shared threats.
+
+A notable example was cooperation around the undead threat in Katze Plains, including the establishment of the Free City of E-Rantel/Vadis-related defensive arrangements.
+
+This demonstrates that their relationship was not simply:
+
+"Enemies."
+
+It was:
+
+"Strategic rivals who can cooperate when interests overlap."
+
+---
+
+# 11. RE-ESTIZE — RELATION WITH SORCERER KINGDOM
+
+The relationship changed completely during the story.
+
+Initially:
+
+* Nazarick investigated the Kingdom.
+* Ainz operated as Momon.
+* The Kingdom was one of Nazarick's primary sources of information.
+
+Later:
+
+* Sorcerer Kingdom demanded E-Rantel.
+* Re-Estize refused.
+* Sorcerer Kingdom and Baharuth fought against Re-Estize.
+* Ainz demonstrated overwhelming military power at Katze Plains.
+* E-Rantel was transferred to the Sorcerer Kingdom.
+
+The Kingdom subsequently attempted diplomatic relations.
+
+That relationship eventually collapsed.
+
+An attack on a Sorcerer Kingdom transport became the immediate trigger for the final war.
+
+Volume 14 officially describes the resulting campaign as the destruction of the Kingdom by Ainz's forces.
+
+The Re-Estize Kingdom was subsequently dissolved.
+
+---
+
+# 12. RE-ESTIZE — RELATION WITH ROBLE HOLY KINGDOM
+
+The relationship was distant.
+
+The two nations shared trade connections despite the geographical separation.
+
+During the Holy Kingdom crisis, the Holy Kingdom requested assistance from Re-Estize.
+
+The Kingdom refused to commit to the conflict, partly because it was still recovering from the Katze Plains disaster.
+
+Afterward, relations deteriorated.
+
+The Holy Kingdom eventually condemned the Kingdom after Re-Estize failed to assist during its crisis and later became involved in the political consequences surrounding Sorcerer Kingdom aid.
+
+---
+
+# 13. BAHARUTH EMPIRE
+
+## Identity
+
+The Baharuth Empire was the major centralized human power east of the Azerlisia Mountains.
+
+Its capital is Arwintar.
+
+Unlike Re-Estize, the Empire went through extensive political and military centralization.
+
+Its government became considerably more efficient under Emperor Jircniv Rune Farlord El-Nix.
+
+---
+
+# 14. BAHARUTH GOVERNMENT
+
+The Empire is an imperial monarchy.
+
+Jircniv's government significantly weakened the political power of traditional nobles.
+
+The Emperor conducted a purge and removed nobles considered incompetent or dangerous.
+
+The result was a state with:
+
+* stronger central authority
+* professional military
+* administrative reform
+* economic modernization
+* increased social mobility
+* greater emphasis on magic and education
+
+This is the fundamental political contrast:
+
+```text
+Re-Estize:
+King + competing nobles
+
+Baharuth:
+Emperor + centralized bureaucracy
+```
+
+---
+
+# 15. ARWINTAR
+
+Arwintar is the Imperial capital.
+
+It is described as significantly more developed and grander than the Re-Estize capital despite having a smaller population.
+
+The city became a center of:
+
+* government
+* education
+* magic
+* commerce
+* military power
+
+Important locations include:
+
+* Imperial Palace
+* Imperial Magic Academy
+* universities
+* Grand Arena
+* Central Market
+* government institutions
+
+The Imperial Magic Academy was established to improve magical education and was strongly associated with Fluder Paradyne.
+
+---
+
+# 16. BAHARUTH MILITARY
+
+The Empire's major military advantage was professionalization.
+
+Rather than relying primarily on huge numbers of drafted farmers, the Empire developed a smaller career military.
+
+This produced:
+
+* better training
+* better equipment
+* faster mobilization
+* greater discipline
+* lower long-term inefficiency
+
+This was one of the primary reasons the Empire could threaten the much larger Re-Estize Kingdom.
+
+---
+
+# 17. BAHARUTH AND ADVENTURERS
+
+The Empire has an adventurer culture, but it is less prominent than Re-Estize's.
+
+Known adventurer groups include:
+
+### Eight Ripples
+
+Adamantite-ranked.
+
+### Screaming Whip
+
+Gold-ranked.
+
+Other adventurer groups existed, but the Empire's centralized government and powerful military reduced the relative importance of adventurers compared with Re-Estize.
+
+The Guild therefore operates in a very different environment.
+
+In Re-Estize:
+
+```text
+Adventurers
+≈
+Important independent military force
+```
+
+In Baharuth:
+
+```text
+Imperial military
+>
+Adventurer Guild
+```
+
+This is a useful distinction for your project.
+
+A Baharuth-style Guild would probably emphasize:
+
+* contracts
+* specialized missions
+* exploration
+* elite adventurers
+* cooperation with military institutions
+
+rather than serving as the country's primary monster-defense organization.
+
+---
+
+# 18. BAHARUTH — RELATION WITH RE-ESTIZE
+
+The Annual Wars defined the relationship.
+
+The Empire wanted eventual domination of the Kingdom.
+
+However, the conflict was deliberately constrained for many years.
+
+The Empire could progressively weaken Re-Estize while minimizing its own losses.
+
+This produced a strange political environment in which:
+
+* the nations were enemies
+* their militaries fought annually
+* their populations continued trading
+* officials could negotiate
+* shared threats could produce cooperation
+
+This is a useful model for political tension in your Guild world.
+
+---
+
+# 19. BAHARUTH — RELATION WITH SORCERER KINGDOM
+
+This is one of the largest political transformations in the story.
+
+The Empire initially attempted to understand Nazarick and potentially organize resistance.
+
+After Jircniv personally experienced Nazarick's power, the political calculation changed.
+
+The Empire eventually became a vassal state of the Sorcerer Kingdom.
+
+The relationship subsequently became one of submission rather than equal alliance.
+
+The Empire nevertheless benefited economically and administratively from Sorcerer Kingdom resources, particularly undead labor and military support.
+
+Therefore your project should distinguish:
+
+```text
+Alliance
+≠
+Vassalage
+```
+
+Baharuth is not simply another independent kingdom allied with Ainz.
+
+It is subordinate to the Sorcerer Kingdom.
+
+---
+
+# 20. BAHARUTH — RELATION WITH ROBLE
+
+The two countries are geographically separated and do not receive anywhere near the narrative attention given to the Empire–Kingdom relationship.
+
+Their relationship should therefore be modeled as distant regional diplomacy rather than as a major historic rivalry.
+
+The Empire's more important strategic concerns historically centered on Re-Estize, Nazarick/Sorcerer Kingdom, and the broader human political balance.
+
+---
+
+# 21. SORCERER KINGDOM
+
+## Identity
+
+The Sorcerer Kingdom is fundamentally different from the other three.
+
+It was founded by Ainz Ooal Gown and is ruled by him.
+
+Its capital is E-Rantel.
+
+Its true power center is Nazarick.
+
+It is a state whose ruling class is overwhelmingly non-human/undead while much of its civilian population consists of humans.
+
+---
+
+# 22. THE ORIGIN OF THE SORCERER KINGDOM
+
+Before becoming a country, Nazarick investigated the New World.
+
+Ainz initially had little information about the world's political structure.
+
+Carne Village provided his first significant contact with human civilization.
+
+Ainz subsequently infiltrated E-Rantel under the identity of Momon.
+
+He registered as an adventurer alongside Narberal Gamma.
+
+This served several purposes:
+
+* gather information
+* establish a public identity
+* investigate the human world
+* determine regional threats
+* build reputation
+* create contacts
+
+This is extremely important to the design of your Guild system.
+
+The Adventurer identity was not merely a profession.
+
+For Ainz, it was an intelligence-gathering mechanism.
+
+---
+
+# 23. E-RANTEL AS THE SORCERER KINGDOM CAPITAL
+
+After the Katze Plains conflict, E-Rantel became the capital of the Sorcerer Kingdom.
+
+This makes it the most important adventurer city in the current story.
+
+The city retains:
+
+* Adventurer's Guild
+* Magic Caster Guild
+* Pharmacist infrastructure
+* major cemetery
+* trade districts
+* military infrastructure
+* administrative zones
+
+For your project, E-Rantel is the strongest canonical model for a multi-function Guild capital.
+
+---
+
+# 24. SORCERER KINGDOM ADVENTURER REFORM
+
+This is perhaps the single most important Adventurer's Guild concept in the entire Overlord series for your project.
+
+Ainz recognized that the traditional Adventurer Guild had become too focused on monster extermination.
+
+After E-Rantel came under his rule, Ainz proposed a new purpose:
+
+# Adventurers should explore the unknown.
+
+The Guild's mission was therefore redefined toward:
+
+* exploration
+* discovery
+* ruins
+* unknown regions
+* unusual monsters
+* new lands
+* new races
+* new resources
+* investigation
+
+The Sorcerer Kingdom would financially support the Guild.
+
+Ainz also considered:
+
+* training facilities
+* controlled dungeons
+* cooperative exploration
+* mixed-race adventurer teams
+
+This concept maps extremely well onto your own Guild system.
+
+---
+
+# 25. AINZACH
+
+Pluton Ainzach was the Guildmaster of E-Rantel.
+
+He had previously been an adventurer himself.
+
+His previous experience included capturing undead from Katze Plains and delivering them to the Imperial Arena.
+
+As Guildmaster, he understood the practical realities of adventurer life.
+
+Ainz used Ainzach as an important intermediary for transforming the Guild.
+
+This establishes the Guildmaster as a key bridge between:
+
+```text
+Government
+      ↕
+Guildmaster
+      ↕
+Adventurers
+```
+
+---
+
+# 26. SORCERER KINGDOM ADVENTURER CULTURE
+
+Under the new system, adventurers become closer to professional explorers.
+
+Traditional system:
+
+```text
+Quest
+→
+Monster
+→
+Kill monster
+→
+Reward
+```
+
+Sorcerer Kingdom model:
+
+```text
+Unknown region
+→
+Exploration
+→
+Discovery
+→
+Documentation
+→
+Risk assessment
+→
+Scientific / geographic value
+→
+Reward
+```
+
+This opens the door for much larger quest categories.
+
+Examples:
+
+* unexplored dungeon
+* unknown race
+* new monster
+* lost civilization
+* unidentified magical artifact
+* unexplored forest
+* ancient ruin
+* new trade route
+* geographic survey
+* first-contact mission
+
+---
+
+# 27. SORCERER KINGDOM — RELATION WITH RE-ESTIZE
+
+The relationship progressed through several stages:
+
+### Stage 1 — Investigation
+
+Nazarick secretly investigated the Kingdom.
+
+### Stage 2 — Momon
+
+Ainz established his adventurer identity.
+
+### Stage 3 — E-Rantel conflict
+
+The Sorcerer Kingdom demanded E-Rantel.
+
+### Stage 4 — Katze Plains
+
+The Kingdom fought against the Sorcerer Kingdom and Baharuth.
+
+### Stage 5 — Transfer of E-Rantel
+
+The Kingdom surrendered E-Rantel.
+
+### Stage 6 — Diplomatic relations
+
+The countries temporarily established formal relations.
+
+### Stage 7 — Final conflict
+
+A Re-Estize noble attacked a Sorcerer Kingdom transport.
+
+### Stage 8 — Destruction of Re-Estize
+
+The Sorcerer Kingdom invaded and destroyed the Kingdom.
+
+Volume 14 explicitly centers on this final campaign.
+
+---
+
+# 28. SORCERER KINGDOM — RELATION WITH BAHARUTH
+
+Baharuth became the first major human nation to establish formal relations with the new Sorcerer Kingdom.
+
+The Empire initially feared Nazarick.
+
+After Jircniv witnessed its power, the Empire submitted.
+
+It ultimately became a vassal state.
+
+Under Sorcerer Kingdom influence, the Empire experienced increased prosperity through undead labor and stronger governmental/military support.
+
+---
+
+# 29. SORCERER KINGDOM — RELATION WITH ROBLE
+
+The relationship is particularly complicated.
+
+The Holy Kingdom was devastated by Jaldabaoth.
+
+Ainz participated in the conflict against Jaldabaoth while presenting himself publicly as the King of Darkness.
+
+The Holy Kingdom's population subsequently developed significant respect and admiration for Ainz.
+
+The Sorcerer Kingdom then provided humanitarian assistance to the war-damaged nation.
+
+At the same time, Nazarick manipulated the political structure of the Holy Kingdom through Demiurge's plans.
+
+Therefore this relationship has several layers:
+
+```text
+Public relationship:
+Sorcerer Kingdom → humanitarian aid
+
+Political relationship:
+Sorcerer Kingdom → strong influence
+
+Religious/social relationship:
+Holy Kingdom population → admiration toward Ainz
+
+Secret Nazarick relationship:
+Nazarick → manipulation/control
+```
+
+The important distinction is that public diplomacy and Nazarick's actual intentions are not the same thing.
+
+---
+
+# 30. ROBLE HOLY KINGDOM
+
+## Identity
+
+The Roble Holy Kingdom is a human nation southwest of Re-Estize.
+
+It is a strongly defensive state whose culture developed around constant conflict with demi-human populations in the Abelion Hills.
+
+It was founded approximately two centuries before the main story.
+
+---
+
+# 31. ROBLE GEOGRAPHY
+
+The Holy Kingdom has an unusual shape.
+
+A huge bay divides its northern and southern territories.
+
+Consequently the country is often discussed as:
+
+* Northern Holy Kingdom
+* Southern Holy Kingdom
+
+Important cities include:
+
+### Hoburns
+
+Holy capital.
+
+### Kalinsha
+
+Important northern fortress city.
+
+### Debone/Dibone
+
+Important southern military city.
+
+### Prart
+
+Major city east of Hoburns.
+
+### Rimun
+
+Port city west of Hoburns.
+
+---
+
+# 32. THE GREAT WALL
+
+The Great Wall is one of the defining structures of the Holy Kingdom.
+
+It protects the country from demi-human attacks originating in the Abelion Hills.
+
+The wall represents much more than a fortification.
+
+It shaped the entire culture of the country.
+
+The Holy Kingdom has:
+
+* permanent military patrols
+* fortress cities
+* mass conscription
+* defensive culture
+* strong Paladin tradition
+* constant border anxiety
+
+The country requires citizens capable of military service to participate regardless of gender.
+
+---
+
+# 33. ABELION HILLS
+
+The Abelion Hills lie between the Holy Kingdom and Slane Theocracy.
+
+They are inhabited by numerous demi-human races.
+
+The races do not normally form a unified society.
+
+They frequently fight each other.
+
+This means the Holy Kingdom's enemy is not one centralized empire.
+
+It is an unstable frontier filled with:
+
+* tribes
+* monsters
+* demi-human kingdoms
+* roaming forces
+* territorial conflicts
+
+The Holy Kingdom therefore faces a fundamentally different security problem from Re-Estize.
+
+Re-Estize:
+
+```text
+organized human rival
+```
+
+Holy Kingdom:
+
+```text
+permanent frontier threat
+```
+
+---
+
+# 34. HOLY KINGDOM MILITARY
+
+The Holy Kingdom maintains two major armies:
+
+### Northern Holy Kingdom Army
+
+Associated with Kalinsha and the Great Wall.
+
+### Southern Holy Kingdom Army
+
+Associated with the southern portion of the nation.
+
+The military is well trained compared with many other human armies, but much of its manpower consists of conscripts.
+
+This is directly caused by the country's constant frontier danger.
+
+---
+
+# 35. HOLY KINGDOM POLITICAL STRUCTURE
+
+The Holy Kingdom has a religiously influenced monarchy.
+
+The Holy King/Queen occupies the highest political position.
+
+The country also has:
+
+* noble factions
+* religious authorities
+* Paladins
+* priests
+* military institutions
+
+The succession of Calca Bessarez created political tension between northern and southern interests.
+
+This north/south divide is important.
+
+The Holy Kingdom should not be represented as completely politically unified.
+
+---
+
+# 36. ROBLE AND ADVENTURERS
+
+This is where your four-kingdom implementation needs an important lore distinction.
+
+The Overlord light novels do not establish the Roble Holy Kingdom as having an Adventurer's Guild culture as prominent as Re-Estize.
+
+Its most important heroic/military institutions are:
+
+* Paladins
+* Holy Kingdom Army
+* priests
+* religious institutions
+* defensive forces
+
+The available adventurer references list major known adventurer groups for Re-Estize, Baharuth and the Sorcerer Kingdom, while no major canonical Roble adventurer group is established in the same way.
+
+Therefore:
+
+DO NOT invent a large Roble adventurer industry and treat it as LN canon.
+
+A project implementation can reasonably create local adventurers as an extension, but they should be clearly marked as project-original rather than presented as established Overlord canon.
+
+---
+
+# 37. ROBLE — JALDABAOTH INVASION
+
+The Holy Kingdom is central to Volumes 12 and 13.
+
+Jaldabaoth and a demi-human coalition invaded the country.
+
+The invasion devastated the Northern Holy Kingdom.
+
+Major cities were captured.
+
+Hoburns became one of the enemy's bases.
+
+The Holy Kingdom's defenders were severely outmatched.
+
+The official Yen Press descriptions of Volumes 12 and 13 emphasize the enormous demi-human army and the Holy Kingdom's desperate defense.
+
+---
+
+# 38. ROBLE — AINZ'S ROLE
+
+Ainz entered the Holy Kingdom conflict as the "King of Darkness."
+
+He became the decisive force capable of changing the war.
+
+This produced an unusual relationship.
+
+To many Holy Kingdom citizens:
+
+```text
+Ainz
+=
+savior
+=
+powerful foreign king
+```
+
+But from Nazarick's perspective, the situation was far more calculated.
+
+This is one of the strongest examples in Overlord of the difference between:
+
+### Public narrative
+
+and
+
+### Nazarick's actual political strategy.
+
+---
+
+# 39. ROBLE — POSTWAR RELATION WITH SORCERER KINGDOM
+
+The Holy Kingdom received humanitarian assistance from the Sorcerer Kingdom after the war.
+
+This helped create stronger diplomatic ties.
+
+However, Nazarick's influence over the country's political structure also increased.
+
+The later political situation involves a Doppelgänger replacement of Caspond Bessarez and continued Nazarick influence.
+
+For project purposes, the safest description is:
+
+> Roble remains a distinct Holy Kingdom in name and institutions, but the Sorcerer Kingdom possesses extraordinary political influence over its postwar government.
+
+That is preferable to treating it simply as an ordinary independent ally.
+
+---
+
+# 40. RELATION MATRIX
+
+## Re-Estize ↔ Baharuth
+
+Historical enemies.
+
+Main conflict:
+
+* territorial competition
+* Katze Plains
+* annual wars
+
+Secondary relationship:
+
+* trade
+* temporary cooperation
+* shared interest in suppressing undead
+
+---
+
+## Re-Estize ↔ Sorcerer Kingdom
+
+Initially:
+
+* indirect contact
+* Nazarick infiltration
+* Momon adventurer identity
+
+Later:
+
+* territorial dispute
+* war
+* E-Rantel transfer
+
+Finally:
+
+* diplomatic relations
+* renewed conflict
+* destruction of Re-Estize
+
+---
+
+## Re-Estize ↔ Roble
+
+Generally distant.
+
+Relationships include:
+
+* trade
+* diplomatic contact
+* humanitarian expectations
+
+Relationship deteriorated after Re-Estize refused to assist the Holy Kingdom during its crisis.
+
+---
+
+## Baharuth ↔ Sorcerer Kingdom
+
+Initially:
+
+* fear
+* diplomacy
+* attempted strategic resistance
+
+Eventually:
+
+* submission
+* vassalage
+* economic integration
+* military cooperation
+
+---
+
+## Baharuth ↔ Roble
+
+No major sustained conflict defines the relationship.
+
+Treat this as a lower-intensity diplomatic relationship rather than a major storyline rivalry.
+
+---
+
+## Sorcerer Kingdom ↔ Roble
+
+Extremely important.
+
+Relationship consists of:
+
+* war cooperation
+* Ainz's heroic public image
+* humanitarian aid
+* political manipulation
+* postwar dependence
+* strong Sorcerer Kingdom influence
+
+---
+
+
+
+
+

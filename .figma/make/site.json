@@ -1,0 +1,10 @@
+{
+  "description": "Stay on top of your medication with timely reminders, dosage tracking, and refill notifications, ensuring health and adherence for users.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
