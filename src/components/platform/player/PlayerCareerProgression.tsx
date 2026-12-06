@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, CheckCircle2, Crown, Medal, Swords, Target, Trophy, Vote } from 'lucide-react';
+import { Award, CheckCircle2, Crown, Medal, Target, Trophy } from 'lucide-react';
 import type { ApiPlayerDzppRound, ApiPlayerProfile } from '../../../types/player';
 
 function fmt(value: number | null | undefined): string {
@@ -47,7 +47,7 @@ function DetailRow({ label, value, accent = false }: { label: string; value: str
   );
 }
 
-function ProgressionGraph({ rounds, duelHistory, total }: { rounds: ApiPlayerDzppRound[]; duelHistory: ApiPlayerProfile['duelHistory']; total: number }) {
+function ProgressionGraph({ rounds, total }: { rounds: ApiPlayerDzppRound[]; total: number }) {
   const ordered = [...rounds].reverse();
   let running = 0;
   const points = ordered.map((round, index) => {
@@ -85,21 +85,6 @@ function ProgressionGraph({ rounds, duelHistory, total }: { rounds: ApiPlayerDzp
     return d;
   };
   const path = curvedPath(coords);
-  const duelValues = points.map((point, index) => {
-    const monthIndex = new Date(`${point.month} 1, ${point.year}`).getMonth();
-    const roundDate = new Date(Date.UTC(point.year, Number.isFinite(monthIndex) ? monthIndex : 0, 1));
-    let cumulative = 0;
-    for (const duel of duelHistory) {
-      if (new Date(duel.createdAt).getTime() <= roundDate.getTime()) cumulative += duel.amount;
-    }
-    return { ...point, value: cumulative };
-  });
-  const duelMax = Math.max(...duelValues.map((point) => point.value), 1);
-  const duelCoords = duelValues.map((point) => ({
-    cx: padX + point.x * (width - padX * 2),
-    cy: height - padY - (point.value / duelMax) * (height - padY * 2),
-  }));
-  const duelPath = curvedPath(duelCoords);
   const area = `${path} L ${coords[coords.length - 1].cx.toFixed(1)} ${height - padY} L ${coords[0].cx.toFixed(1)} ${height - padY} Z`;
 
   return (
@@ -117,7 +102,6 @@ function ProgressionGraph({ rounds, duelHistory, total }: { rounds: ApiPlayerDzp
           ))}
           <path d={area} fill="url(#dzpp-career-fill)" />
           <path d={path} fill="none" stroke="rgb(251 191 36)" strokeWidth="2.25" vectorEffect="non-scaling-stroke" />
-          {duelHistory.length > 0 && <path d={duelPath} fill="none" stroke="rgb(52 211 153)" strokeWidth="1.8" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
           {coords.map((point) => (
             <circle key={point.round} cx={point.cx} cy={point.cy} r="2.8" fill="rgb(251 191 36)" />
           ))}
@@ -133,7 +117,6 @@ function ProgressionGraph({ rounds, duelHistory, total }: { rounds: ApiPlayerDzp
       </div>
       <div className="mt-2.5 flex items-center gap-5 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-slate-500">
         <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 bg-amber-300" />DZPP</span>
-        {duelHistory.length > 0 && <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 border-t border-dashed border-emerald-300" />PP Duel</span>}
       </div>
     </div>
   );
@@ -148,7 +131,6 @@ export function PlayerCareerProgression({ profile, rounds, averagePlace }: { pro
             <RankBlock label="Global Ranking" value={profile.globalRank === null ? '—' : `#${profile.globalRank.toLocaleString()}`} />
             <RankBlock label="Country Ranking" value={profile.countryRank === null ? '—' : `#${profile.countryRank.toLocaleString()}`} />
             <RankBlock label="DZPP Ranking" value={profile.dzppRank === null ? '—' : `#${profile.dzppRank.toLocaleString()}`} />
-            <RankBlock label="PP Duel Ranking" value={profile.duelPpRank === null ? '—' : `#${profile.duelPpRank.toLocaleString()}`} accent />
           </div>
 
           <div className="mt-5 border-t border-slate-800/60 pt-3">
@@ -161,13 +143,12 @@ export function PlayerCareerProgression({ profile, rounds, averagePlace }: { pro
                 <span className="text-amber-300">{profile.dzpp.toLocaleString()}</span> DZPP
               </div>
             </div>
-            <ProgressionGraph rounds={rounds} duelHistory={profile.duelHistory} total={profile.dzpp} />
+            <ProgressionGraph rounds={rounds} total={profile.dzpp} />
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-4 border-t border-slate-800/60 pt-3 sm:grid-cols-4">
             <MiniStat icon={<Award className="h-3 w-3" />} label="osu! PP" labelClass="text-[#ff66ab]" value={profile.osuPp === null ? '—' : Math.round(profile.osuPp).toLocaleString()} />
             <MiniStat icon={<Medal className="h-3 w-3" />} label="DZPP" value={profile.dzpp.toLocaleString()} accent />
-            <MiniStat icon={<Swords className="h-3 w-3" />} label="PP Duel" value={profile.duelPp.toLocaleString()} accent />
             <MiniStat icon={<Crown className="h-3 w-3" />} label="Challenge Wins" labelClass="text-emerald-300" value={profile.firstPlaces.toLocaleString()} />
           </div>
         </div>
@@ -187,7 +168,6 @@ export function PlayerCareerProgression({ profile, rounds, averagePlace }: { pro
             <DetailRow label="Average Placement" value={averagePlace === null ? '—' : averagePlace.toFixed(1)} />
             <DetailRow label="Approved Beatmaps" value={fmt(profile.approvedBeatmaps)} />
             <DetailRow label="Votes Received" value={fmt(profile.votesReceived)} />
-            <DetailRow label="PP Duel Earned" value={fmt(profile.duelPp)} accent={profile.duelPp > 0} />
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <div className="border border-slate-800/80 bg-[#17141a] px-2.5 py-2">

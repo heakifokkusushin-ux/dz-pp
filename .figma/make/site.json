@@ -1,5 +1,6 @@
 {
-  "description": "Stay on top of your medication with timely reminders, dosage tracking, and refill notifications, ensuring health and adherence for users.",
+  "title": "osu!dz",
+  "description": "osu!dz is a community platform for osu! players, featuring monthly beatmap challenges, player rankings, and duels.",
   "robots": {
     "index": false
   },

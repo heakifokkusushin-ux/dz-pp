@@ -135,6 +135,7 @@ describe('toCurrentRound', () => {
     );
   });
 
+
   it('carries the winner fields through, since the ballot state depends on them', () => {
     const mapped = toCurrentRound(
       apiRound({ winnerStatus: 'tiebreak', winnerVoteCount: 7, totalVotes: 19 })

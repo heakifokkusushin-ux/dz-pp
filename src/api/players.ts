@@ -16,9 +16,6 @@ export const playersApi = {
       recipientUsername,
     }),
 
-  ownedItems: (userId: number) =>
-    get<T.ApiPlayerShopItem[]>(`/players/${userId}/shop-items`),
-
   uploadBanner: (userId: number, file: File) =>
     uploadFile<{ profileBannerUrl: string }>(
       `/players/${userId}/banner`,

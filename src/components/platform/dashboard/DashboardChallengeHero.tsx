@@ -1,11 +1,12 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ApiChallengeBeatmap } from '../../../api/client';
 import { CurrentRound, roundLabel } from '../../../lib/round';
 import { beatmapUrl } from '../../../lib/submission';
 import {
+  ChevronLeft,
   ChevronRight,
   Crown,
-  Music2,
+  Target,
 } from 'lucide-react';
 
 function starColor(rating: number) {
@@ -40,6 +41,12 @@ export function DashboardChallengeHero({
   onSelectChallenge: (id: number) => void;
   countdown: string;
 }) {
+  // Keep hooks above the empty-map branch. The selected beatmap can appear or
+  // disappear as challenge data refreshes without changing the hook order.
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  useEffect(() => setPreviewPlaying(false), [selectedBeatmap?.difficultyId]);
+
   if (!selectedBeatmap) {
     return (
       <div className="rounded-3xl border border-slate-800 bg-[#0a1020] px-6 py-8 sm:px-8 sm:py-10">
@@ -56,10 +63,8 @@ export function DashboardChallengeHero({
 
   const activeIndex = challengeBeatmaps.findIndex((b) => b.submissionId === selectedChallengeId);
   const selectedIndex = activeIndex === -1 ? 0 : activeIndex;
+  const prevIndex = challengeBeatmaps.length > 1 ? (selectedIndex - 1 + challengeBeatmaps.length) % challengeBeatmaps.length : 0;
   const nextIndex = challengeBeatmaps.length > 1 ? (selectedIndex + 1) % challengeBeatmaps.length : 0;
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [previewPlaying, setPreviewPlaying] = useState(false);
-
   const togglePreview = () => {
     if (!selectedBeatmap.previewUrl) return;
     if (!audioRef.current) return;
@@ -73,7 +78,7 @@ export function DashboardChallengeHero({
   };
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-purple-400/20 bg-[#09111f] shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
+    <div className="overflow-hidden rounded-3xl border border-cyan-400/20 bg-[#09111f] shadow-[0_24px_80px_rgba(0,0,0,0.28)] transition-colors duration-300">
       <div className="relative min-h-[340px] overflow-hidden">
         {selectedBeatmap.coverUrl && (
           <img
@@ -84,15 +89,16 @@ export function DashboardChallengeHero({
           />
         )}
         <div className="absolute inset-0 bg-[linear-gradient(100deg,#060d18_20%,#07101fe8_48%,#07101f95_72%,#07101f45_100%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_84%_16%,rgba(168,85,247,0.20),transparent_30%),linear-gradient(180deg,transparent_45%,#060d18_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_84%_16%,rgba(34,211,238,0.16),transparent_30%),linear-gradient(180deg,transparent_45%,#060d18_100%)]" />
 
         <div className="relative flex min-h-[340px] flex-col justify-start gap-8 px-5 py-5 sm:px-8 sm:py-6">
           <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase tracking-[0.18em]">
             <span className="font-black text-emerald-400">Challenge live</span>
             <span className="text-slate-500">{roundLabel(round)}</span>
+            <span className="text-slate-500">· Ends in {countdown}</span>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start">
+          <div className="grid gap-5">
             <div className="min-w-0">
               <div className="mb-2 flex flex-wrap items-center gap-3">
                 <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-yellow-300">Challenge map {selectedIndex + 1}</p>
@@ -110,6 +116,8 @@ export function DashboardChallengeHero({
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                 <span>mapped by <span className="font-semibold text-slate-200">{selectedBeatmap.mapper}</span></span>
                 <span className="text-slate-700">·</span>
+                <span className="font-semibold text-slate-300">[{selectedBeatmap.difficultyName}]</span>
+                <span className="text-slate-700">·</span>
                 <span className={`inline-flex items-center gap-1 font-mono ${starColor(selectedBeatmap.stars)}`}>
                   <img src="/assets/osu/Icons-star.png" alt="" className="h-3 w-3 object-contain" />
                   {selectedBeatmap.stars.toFixed(2)}
@@ -120,7 +128,18 @@ export function DashboardChallengeHero({
           </span>
               </div>
 
-              <div className="mt-16 flex flex-wrap items-center gap-2">
+              {/* Active challenge & mod requirement chips */}
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-slate-950/75 px-3 py-1.5 text-xs font-black text-amber-300 backdrop-blur-sm">
+                  <Target className="h-3.5 w-3.5 text-amber-400" />
+                  {selectedBeatmap.challengeRequirement || 'Standard challenge'}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-slate-950/75 px-3 py-1.5 text-xs font-black text-amber-300 backdrop-blur-sm">
+                  Mods · {selectedBeatmap.modRequirement || 'NM'}
+                </span>
+              </div>
+
+              <div className="mt-8 flex flex-wrap items-center gap-2">
                 <a
                   href={beatmapUrl({ beatmapsetId: selectedBeatmap.beatmapsetId, difficultyId: selectedBeatmap.difficultyId })}
                   target="_blank"
@@ -148,33 +167,6 @@ export function DashboardChallengeHero({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-amber-400/20 bg-slate-950/65 p-4 backdrop-blur-md shadow-[0_16px_40px_rgba(0,0,0,0.22)]">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                    <p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300/80">Time remaining</p>
-                  </div>
-                </div>
-                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-amber-400/20 bg-amber-400/10 text-amber-300">
-                  <img src="/assets/osu/Icons-clock.png" alt="" className="h-4 w-4 object-contain" />
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/[0.06] px-3.5 py-4">
-                <p className="font-mono text-2xl font-black tabular-nums tracking-tight text-white">{countdown}</p>
-              </div>
-              {challengeBeatmaps.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => onSelectChallenge(challengeBeatmaps[nextIndex].submissionId)}
-                  className="mt-4 hidden"
-                >
-                  Next challenge
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
           </div>
         </div>
       </div>
@@ -188,6 +180,14 @@ export function DashboardChallengeHero({
             </div>
             <div className="flex items-center gap-3">
               <span className="font-mono text-[10px] font-bold text-slate-600">{selectedIndex + 1} / {challengeBeatmaps.length}</span>
+              <button
+                type="button"
+                aria-label="Previous challenge"
+                onClick={() => onSelectChallenge(challengeBeatmaps[prevIndex].submissionId)}
+                className="inline-flex items-center justify-center rounded-xl border border-slate-800 bg-slate-900/80 p-2.5 text-xs font-black text-slate-300 transition-colors hover:border-amber-400/30 hover:text-white"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={() => onSelectChallenge(challengeBeatmaps[nextIndex].submissionId)}
@@ -215,7 +215,7 @@ export function DashboardChallengeHero({
                   }`}
                 >
                   <img
-                    src={beatmap.coverUrl}
+                    src={beatmap.coverUrl || undefined}
                     alt=""
                     referrerPolicy="no-referrer"
                     className="h-11 w-14 flex-shrink-0 rounded-xl object-cover"
@@ -242,3 +242,5 @@ export function DashboardChallengeHero({
     </div>
   );
 }
+
+export default DashboardChallengeHero;

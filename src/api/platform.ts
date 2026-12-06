@@ -1,6 +1,5 @@
 import { get, send } from './clientCore';
 import type * as T from './types';
-import type { DzpLedgerEntry } from '../components/platform/shop/shop.types';
 
 export const platformApi = {
     activity: (limit = 30) => get<T.ApiActivityEvent[]>(`/platform/activity?limit=${limit}`),
@@ -8,35 +7,6 @@ export const platformApi = {
     progression: (userId: number) => get<T.ApiProgression>(`/platform/players/${userId}/progression`),
     mappingStats: () => get<{ submissions: number; approved: number; votes_received: number; rounds: number }>('/platform/mapping-stats'),
     recap: () => get<{ roundNumber: number; month: string; year: number; winner: { title: string; artist: string; difficultyName: string; coverUrl: string } | null; winnerVoteCount: number | null; totalVotes: number | null; archiveAt: string | null } | null>('/platform/recap'),
-    compare: (a: string, b: string) => get<{
-      platform: Array<{
-        user_id: number; username: string; osu_id: string; avatar_url: string | null; global_rank: number | null;
-        dzpp: number; rounds: number; wins: number; best: number | null; dzpp_rank?: number | null; registered: boolean;
-        extras: {
-          firstPlaces: number; bestPlacement: number | null; qualifiedScores: number; challengePlays: number;
-          totalChallengeScore: number; approvedBeatmaps: number; votesReceived: number; challengeCollection: number;
-          shopItems: number; liveDzpp: number; level: number; baseLevel: number; challengeWins: number;
-          challengeWinLevels: number; levelProgress: number; nextLevelDzpp: number; level50Reward: string | null;
-          streakCurrent: number; streakBest: number;
-          duel: {
-            played: number; wins: number; losses: number; draws: number; totalStaked: number; totalPayout: number;
-            netDzpp: number; scoreWins: number; accuracyWins: number; fullComboWins: number; lowestMissWins: number;
-          };
-          guild: {
-            registered: boolean; rank: string | null; exp: number; attemptedHunts: number; successfulHunts: number;
-            failedHunts: number; examUsed: boolean; nextRank: string | null; nextRankExp: number | null;
-          };
-        } | null;
-      }>;
-      osu: Array<{
-        id: number; username: string; country: string; avatarUrl: string; globalRank: number | null; countryRank: number | null;
-        pp: number | null; accuracy: number | null; playCount: number | null; playTime: number | null; totalScore: number | null;
-        rankedScore: number | null; maxCombo: number | null; totalHits: number | null; level: { current?: number | null; progress?: number | null } | null;
-        grades: { ss?: number; ssh?: number; s?: number; sh?: number; a?: number } | null; replaysWatched: number | null;
-        best: Array<{ id: number; pp: number | null; accuracy: number; score: number; maxCombo: number | null; mods: string[]; beatmap: { id: number; title: string; version: string; difficultyRating: number | null } }>;
-      }>;
-      warnings?: Array<{ code: string; player: string }>;
-    }>(`/platform/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
 };
 
 export const statsApi = {
@@ -179,11 +149,6 @@ export const commentsApi = {
 export const settingsApi = {
     /** The submission rules. Public: a player has to know what they must satisfy. */
     get: () => get<T.ApiSiteSettings>("/settings"),
-};
-
-export const dzpApi = {
-    /** Complete ledger history for the authenticated viewer. */
-    history: () => get<DzpLedgerEntry[]>("/dzp/history"),
 };
 
 export const healthApi = {

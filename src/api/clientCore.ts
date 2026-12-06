@@ -1,14 +1,9 @@
 import type { ApiReadResult, ApiResult } from './types';
-import { isGuildDemoActive } from '../lib/guildDemo';
 const BASE = "/api";
 
 export { BASE };
 
 export async function get<T>(path: string): Promise<ApiReadResult<T>> {
-  if (isGuildDemoActive()) {
-    const { handleGuildDemo } = await import('../lib/guildDemo');
-    return await handleGuildDemo('GET', path) as ApiReadResult<T>;
-  }
   try {
     const res = await fetch(`${BASE}${path}`, { credentials: "include" });
 
@@ -42,10 +37,6 @@ export async function get<T>(path: string): Promise<ApiReadResult<T>> {
 }
 
 export async function send<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
-  if (isGuildDemoActive()) {
-    const { handleGuildDemo } = await import('../lib/guildDemo');
-    return await handleGuildDemo(method, path, body) as ApiResult<T>;
-  }
   try {
     const res = await fetch(`${BASE}${path}`, {
       method,
@@ -83,7 +74,6 @@ export async function uploadFile<T>(
   fieldName: string,
   file: File,
 ): Promise<ApiResult<T>> {
-  if (isGuildDemoActive()) return { ok: false, kind: 'http', status: 403, error: 'Uploads are disabled in the Guild demo. No live API request was sent.' };
   try {
     const formData = new FormData();
     formData.append(fieldName, file);

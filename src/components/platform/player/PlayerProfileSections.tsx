@@ -16,11 +16,9 @@ import {
   Trophy,
 } from 'lucide-react';
 import { BeatmapCard } from '../../beatmap/BeatmapCard';
-import type { ApiChallengeBeatmap, ApiChallengeCollectionItem, ApiPlayerShopItem } from '../../../api/client';
+import type { ApiChallengeBeatmap, ApiChallengeCollectionItem } from '../../../api/client';
 import type { ApiPlayerDzppMap, ApiPlayerDzppRound } from '../../../types/player';
 import type { Beatmap } from '../../../types';
-import type { ItemCategory } from '../shop/shop.types';
-import { TitleRenderer } from '../TitleRenderer';
 export interface FlatPerformance extends ApiPlayerDzppMap {
   roundId: number;
   roundNumber: number;
@@ -37,27 +35,11 @@ export interface WonChallengeMap extends ApiPlayerDzppMap {
   challenge: ApiChallengeBeatmap | null;
 }
 
-type ShopCategoryTab = ItemCategory | 'all';
 
 function challengeBadgeKey(win: { roundId: number; submissionId: number }): string {
   return `${win.roundId}-${win.submissionId}`;
 }
 
-const CATEGORY_LABELS: Record<ItemCategory, string> = {
-  title: 'Titles',
-  badge: 'Badges',
-  frame: 'Frames',
-  username_decoration: 'Decorations',
-  profile_decoration: 'Profile',
-};
-
-const CATEGORY_ORDER: ItemCategory[] = [
-  'frame',
-  'title',
-  'badge',
-  'username_decoration',
-  'profile_decoration',
-];
 export function SectionHeader({
   title,
   count,
@@ -177,7 +159,9 @@ export function TopPlays({ performances }: { performances: FlatPerformance[] }) 
       />
 
       {performances.length === 0 ? (
-        <EmptyState message="No finalized performances yet." />
+        <div className="overflow-hidden bg-[#0a0f1a] p-2">
+          <EmptyState message="No finalized performances yet." />
+        </div>
       ) : (
         <div className="flex flex-col gap-1.5 p-2">
           {visible.map((perf, index) => (
@@ -481,67 +465,3 @@ export function ChallengeCollection({
     </div>
   );
 }
-
-export function ShopCollection({ ownedItems, equippedIds }: { ownedItems: ApiPlayerShopItem[]; equippedIds: Map<string, string> }) {
-  const [tab, setTab] = useState<ShopCategoryTab>('frame');
-  const availableTabs = CATEGORY_ORDER.filter((category) => ownedItems.some((item) => item.category === category));
-  const activeTab = tab !== 'all' && !availableTabs.includes(tab) ? (availableTabs[0] ?? 'all') : tab;
-  const items = activeTab === 'all' ? ownedItems : ownedItems.filter((item) => item.category === activeTab);
-
-  return (
-    <section className="mt-4 overflow-hidden rounded-md border border-[#292d45] bg-[#0d1220]">
-      <SectionHeader title="Shop Collection" count={`${ownedItems.length} owned`} />
-      <div className="flex gap-1 overflow-x-auto border-b border-[#292d45] px-3">
-        {([...availableTabs, 'all'] as ShopCategoryTab[]).map((category) => (
-          <button
-            key={category}
-            type="button"
-            onClick={() => setTab(category)}
-            className={`shrink-0 border-b-2 px-3 py-2 text-[9px] font-black uppercase tracking-wider transition ${activeTab === category ? 'border-fuchsia-400 text-fuchsia-300' : 'border-transparent text-slate-600 hover:text-slate-300'}`}
-          >
-            {category === 'all' ? 'All Items' : CATEGORY_LABELS[category]}
-          </button>
-        ))}
-      </div>
-
-      {items.length === 0 ? (
-        <EmptyState message="No Shop items owned yet." />
-      ) : (
-        <div className="grid min-w-0 grid-cols-2 gap-3 bg-[#0a0f1a] p-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-          {items.map((item) => {
-            const equipped = item.profileSlot !== null && equippedIds.get(item.profileSlot) === item.itemId;
-            return (
-              <div key={item.itemId} className={`overflow-hidden rounded-sm border bg-[#0d1220] ${equipped ? 'border-fuchsia-400/50 shadow-[0_0_16px_rgba(232,121,249,0.12)]' : 'border-slate-800'}`}>
-                <div className="relative aspect-[1.35/1] bg-slate-950">
-                  {item.category === 'title' ? (
-                    <div className="flex h-full items-center justify-center bg-slate-950 px-3">
-                      <TitleRenderer
-                        title={item}
-                        size="sm"
-                        className="max-w-full"
-                      />
-                    </div>
-                  ) : item.artwork ? (
-                    <img src={item.artwork.url} alt={item.artwork.altText} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full items-center justify-center font-mono text-[8px] uppercase tracking-wider text-slate-700">No artwork</div>
-                  )}
-                  {equipped && (
-                    <span className="absolute right-1 top-1 inline-flex items-center gap-1 border border-emerald-300/40 bg-emerald-400 px-1.5 py-0.5 text-[7px] font-black uppercase text-slate-950">
-                      <Check className="h-2 w-2" /> Equipped
-                    </span>
-                  )}
-                </div>
-                <div className="px-2 py-2">
-                  <div className="truncate text-[9px] font-bold text-white">{item.name}</div>
-                  <div className="mt-0.5 truncate font-mono text-[7px] text-slate-600">{CATEGORY_LABELS[item.category]}</div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
-}
-

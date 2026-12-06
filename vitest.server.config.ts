@@ -41,6 +41,8 @@ export default defineConfig({
       OSU_REDIRECT_URI: 'http://localhost:3001/api/auth/callback',
       DATABASE_URL: 'postgres://localhost:5432/none',
       NODE_ENV: 'test',
+      ENABLE_GUILD_FEATURES: 'true',
+      ENABLE_SHOP_FEATURES: 'true',
     },
   },
 });

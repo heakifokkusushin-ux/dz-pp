@@ -23,6 +23,22 @@ export interface UserRow {
   session_epoch: number;
 }
 
+/**
+ * Administrator access is configuration, not durable account data.
+ *
+ * users.is_admin is still refreshed on login for backwards-compatible reporting, but the
+ * current ADMIN_OSU_IDS value is the authority for every request and API response. That means
+ * removing an account from ADMIN_OSU_IDS takes effect immediately instead of waiting for that
+ * account to log in again.
+ */
+export function isCurrentAdmin(
+  row: Pick<UserRow, 'osu_id'>,
+  adminOsuIds: readonly number[] = env.adminOsuIds,
+): boolean {
+  const osuId = Number(row.osu_id);
+  return Number.isSafeInteger(osuId) && adminOsuIds.includes(osuId);
+}
+
 const COLUMNS =
   'id, osu_id, username, country_code, avatar_url, global_rank, is_admin, session_epoch';
 
@@ -117,8 +133,8 @@ export function canEnterChallenge(
 
 /**
  * Creates the user on first login and refreshes the mutable fields on every
- * later login. Admin status is derived from ADMIN_OSU_IDS each time, so granting
- * or revoking admin is an env change plus a re-login, not a manual UPDATE.
+ * later login. The stored admin flag is a cache/reporting field; authorization itself always
+ * resolves against the current ADMIN_OSU_IDS value through isCurrentAdmin().
  */
 export async function upsertFromOsu(me: OsuMe): Promise<UserRow> {
   const { rows } = await pool.query<UserRow>(
@@ -183,7 +199,7 @@ export function toApiUser(
     country: row.country_code.trim(),
     avatarUrl: row.avatar_url ?? '',
     globalRank: row.global_rank,
-    isAdmin: row.is_admin,
+    isAdmin: isCurrentAdmin(row),
     canVote: canParticipate('vote', row, allowedCountries, override),
     canSubmit: canParticipate('submit', row, allowedCountries, override),
     canChallenge: canEnterChallenge(row, allowedCountries, override),
@@ -234,7 +250,7 @@ export function toApiAdminUser(row: UserWithOverrideRow, allowedCountries: Reado
     country: row.country_code.trim(),
     avatarUrl: row.avatar_url ?? '',
     globalRank: row.global_rank,
-    isAdmin: row.is_admin,
+    isAdmin: isCurrentAdmin(row),
     canSubmit: canParticipate('submit', row, allowedCountries, row),
     canVote: canParticipate('vote', row, allowedCountries, row),
     canChallenge: canEnterChallenge(row, allowedCountries, row),

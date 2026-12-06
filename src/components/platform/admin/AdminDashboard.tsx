@@ -14,9 +14,8 @@ import { AdminEligibilityTab as EligibilityTab } from './AdminEligibilityTab';
 import { Banner, Section } from './AdminDashboardPrimitives';
 import { BeatmapRulesTab, ChallengeTab } from './AdminSiteSettings';
 import { UsersTab } from './AdminUsersTab';
-import { ShopTab } from './AdminShopTab';
 import { DzppRecomputePanel } from './AdminDzppRecompute';
-import { AdminGuildTab } from './AdminGuildTab';
+import { AdminWinterPanel } from './AdminWinterPanel';
 import { ConfigTab } from './AdminConfigTab';
 import { BallotModeration, CorrectionPanel, EmptyBallotPanel, WinnerPanel } from './AdminRoundDecisionPanels';
 import { BallotCounts, countBallot } from './AdminRoundDecisionPanels';
@@ -24,7 +23,7 @@ import {
   Shield, ChevronRight, CheckCircle2, Circle, Clock,
   Star, Music2, AlertCircle, Users, Settings, Zap,
   ToggleLeft, ToggleRight, Plus, X, Globe, Inbox, Link as LinkIcon,
-  Trophy, Scale, Eye, AlertTriangle, SkipForward, ShoppingBag,
+  Trophy, Scale, Eye, AlertTriangle, SkipForward, Snowflake,
 } from 'lucide-react';
 
 // ── TAB TYPES ────────────────────────────────────────────────────────────────
@@ -36,9 +35,8 @@ type AdminTab =
   | 'rules'
   | 'challenge'
   | 'users'
-  | 'shop'
   | 'config'
-  | 'guild';
+  | 'winter';
 
 /** Tabs backed by a real endpoint. The rest are still UI only. */
 // Every tab is backed by a real endpoint as of C7 phase two, so the WIRED_TABS list and the
@@ -53,9 +51,8 @@ const TABS: { key: AdminTab; label: string; icon: React.ReactNode }[] = [
   { key: 'rules',       label: 'Beatmap Rules', icon: <Star className="w-4 h-4" /> },
   { key: 'challenge',   label: 'Challenge',     icon: <Zap className="w-4 h-4" /> },
   { key: 'users',       label: 'Users',         icon: <Users className="w-4 h-4" /> },
-  { key: 'shop',        label: 'Shop',          icon: <ShoppingBag className="w-4 h-4" /> },
   { key: 'config',      label: 'Config',        icon: <Settings className="w-4 h-4" /> },
-  { key: 'guild',       label: 'Guild',          icon: <Shield className="w-4 h-4" /> },
+  { key: 'winter',      label: 'osu!Winter',    icon: <Snowflake className="w-4 h-4" /> },
 ];
 
 // ── SECTION WRAPPER ───────────────────────────────────────────────────────────
@@ -567,7 +564,7 @@ export function AdminDashboard({ round, user, onRoundChange, onLogin }: AdminDas
           {tab === 'rules'       && <BeatmapRulesTab />}
           {tab === 'challenge'   && <ChallengeTab />}
           {tab === 'users'       && <UsersTab />}
-          {tab === 'shop'        && <ShopTab />}
+          {tab === 'winter'      && <AdminWinterPanel />}
           {tab === 'config'      && (
             <div className="space-y-6">
               <ConfigTab />
@@ -577,7 +574,6 @@ export function AdminDashboard({ round, user, onRoundChange, onLogin }: AdminDas
               <DzppRecomputePanel />
             </div>
           )}
-          {tab === 'guild'      && <AdminGuildTab />}
         </div>
       </div>
     </div>

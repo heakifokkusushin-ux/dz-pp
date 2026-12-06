@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { api, ApiChallengeScore } from '../../../api/client';
 import { PlayerAvatar } from '../player/PlayerAvatar';
 import { AuthUser } from '../NavHeader';
-import { AlertCircle, CheckCircle2, Crown, Info, RefreshCw, Target, Trophy, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Crown, Info, RefreshCw, Search, Target, X } from 'lucide-react';
 
 const modAssetByLabel: Record<string, string> = {
   NM: '/assets/osu/Icons-Mods-mod-no-mod.png',
@@ -241,7 +241,7 @@ const scoreSelector = availableScores.length > 0 && (
         </div>
       ) : !score ? (
         <div className="space-y-4">
-          <div className="rounded-xl border border-purple-400/10 bg-purple-400/[0.035] px-4 py-3">
+          <div className="rounded-xl border border-cyan-400/15 bg-cyan-400/[0.035] px-4 py-3 transition-colors duration-300">
             <p className="text-xs font-bold text-white">Play it. Import it. See where you stand.</p>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
               Your osu! profile is the source of truth, so there is nothing to type in manually.
@@ -364,9 +364,30 @@ export function ChallengeLeaderboard({
   myUserId: number | null;
   requirement: string | null;
 }) {
+  const [filterMode, setFilterMode] = useState<'all' | 'qualified'>('all');
+  const [query, setQuery] = useState('');
+
+  const qualifiedCount = useMemo(
+    () => scores.filter((entry) => entry.qualified).length,
+    [scores],
+  );
+
+  const filteredScores = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return scores.filter((entry) => {
+      if (filterMode === 'qualified' && !entry.qualified) return false;
+      if (q && !entry.username.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [scores, filterMode, query]);
+
+  const isFiltering = filterMode !== 'all' || query.trim().length > 0;
+  const topEntries = filteredScores.slice(0, 3);
+  const tableEntries = isFiltering ? filteredScores : filteredScores.slice(3);
+
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-800/80 bg-[#0d1526]">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-800/60 px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/60 px-5 py-4">
         <div>
           <p className="text-[9px] font-black uppercase tracking-[0.22em] text-amber-400/65 font-mono">Live standings</p>
           <h3 className="mt-1 text-sm font-black text-white">Challenge leaderboard</h3>
@@ -388,15 +409,74 @@ export function ChallengeLeaderboard({
         </p>
       ) : (
       <>
+      {/* Interactive filter & search bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800/60 bg-slate-950/40 px-4 py-3 sm:px-5">
+        <div role="group" aria-label="Filter challenge standings" className="inline-flex rounded-lg border border-slate-800 bg-slate-900/70 p-0.5">
+          <button
+            type="button"
+            aria-pressed={filterMode === 'all'}
+            onClick={() => setFilterMode('all')}
+            className={`px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-colors ${
+              filterMode === 'all'
+                ? 'bg-amber-400 text-slate-950'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            All ({scores.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={filterMode === 'qualified'}
+            onClick={() => setFilterMode('qualified')}
+            className={`px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-colors ${
+              filterMode === 'qualified'
+                ? 'bg-emerald-400 text-slate-950'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Qualified ({qualifiedCount})
+          </button>
+        </div>
+
+        <label className="flex min-w-[180px] flex-1 sm:max-w-xs items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-1.5 text-xs text-slate-400 focus-within:border-amber-400/40">
+          <Search className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
+          <input
+            type="search"
+            aria-label="Search challenge players"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter player…"
+            className="w-full bg-transparent text-xs text-white outline-none placeholder:text-slate-600"
+          />
+        </label>
+      </div>
+
+      {filteredScores.length === 0 ? (
+        <div className="px-5 py-10 text-center">
+          <p className="text-sm text-slate-400 font-bold">No scores match your filter.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setFilterMode('all');
+              setQuery('');
+            }}
+            className="mt-2 text-xs font-bold text-amber-400 hover:underline"
+          >
+            Show all scores
+          </button>
+        </div>
+      ) : (
+      <>
 
       {/* Top of field */}
+      {!isFiltering && (
       <div className="p-4 sm:p-5">
         <div className="mb-3 flex items-center gap-2">
           <Crown className="h-3.5 w-3.5 text-amber-400" />
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Top of field</p>
         </div>
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {scores.slice(0, 3).map((entry) => {
+          {topEntries.map((entry) => {
             const isMe = myUserId !== null && entry.userId === myUserId;
             return (
               <div
@@ -450,8 +530,15 @@ export function ChallengeLeaderboard({
           })}
         </div>
       </div>
+      )}
 
-      {scores.length > 3 && <div className="border-t border-slate-800/60 px-5 py-3"><p className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-600">Field</p></div>}
+      {tableEntries.length > 0 && (
+        <div className="border-t border-slate-800/60 px-5 py-3 flex items-center justify-between">
+          <p className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-600">
+            {isFiltering ? `Matching runs (${tableEntries.length})` : 'Field'}
+          </p>
+        </div>
+      )}
 
       {/* Header row */}
       {/* RESPONSIVE, and the breakpoints are chosen so nothing is ever lost. Rank, player and
@@ -459,7 +546,7 @@ export function ChallengeLeaderboard({
           mods at lg — below which every one of them appears in the sub-line under the username
           instead, so a narrow screen shows the same facts in a taller row rather than fewer
           facts in a clipped one. */}
-      {scores.length > 3 && <div className="flex items-center gap-2 sm:gap-4 px-3 sm:px-5 py-2 bg-slate-900/30 border-b border-slate-800/40">
+      {tableEntries.length > 0 && <div className="flex items-center gap-2 sm:gap-4 px-3 sm:px-5 py-2 bg-slate-900/30 border-b border-slate-800/40">
         <span className="w-6 text-[10px] text-slate-600 font-mono">#</span>
         <span className="w-8 flex-shrink-0" />
         <span className="flex-1 text-[10px] text-slate-600 uppercase tracking-wider">Player</span>
@@ -476,8 +563,8 @@ export function ChallengeLeaderboard({
         <span className="hidden sm:block w-28 text-[10px] text-slate-600 uppercase tracking-wider text-center">Status</span>
       </div>}
 
-      {scores.length > 3 && <div className="divide-y divide-slate-800/40">
-        {scores.slice(3).map((entry) => {
+      {tableEntries.length > 0 && <div className="divide-y divide-slate-800/40">
+        {tableEntries.map((entry) => {
           const isMe = myUserId !== null && entry.userId === myUserId;
           return (
           <div
@@ -587,9 +674,13 @@ export function ChallengeLeaderboard({
       </p>
       </>
       )}
+      </>
+      )}
     </div>
   );
 }
+
+export default ChallengeLeaderboard;
 
 // ── SUBMISSION PHASE PANELS ──────────────────────────────────────────────────
 

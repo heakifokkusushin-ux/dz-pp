@@ -5,32 +5,35 @@
  *   app.use('/api/players', playersRouter);
  *
  * Routes:
- *   GET /api/players/:userId/shop-items   — owned Shop items (registered first,
- *                                           so Express never mistakes a numeric
- *                                           userId for a username — though path
- *                                           depth alone already prevents that)
  *   GET /api/players/:username            — public profile + all-time DZPP summary
  *
  * Both routes are intentionally public (no requireAuth) — they are the
  * read-only identity surface the profile page is built on.
  *
- * Neither route changes data, recomputes DZPP, or touches the Shop purchase /
- * steal / equip flow.
+ * Profile reads are independent of osu!Winter score synchronization.
  */
 
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, unlink } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { getChallengeMapCollection, transferChallengeMap } from '../repos/challengeMapOwnership.js';
 import multer from 'multer';
-import { getPlayerByUsername, getPlayerOwnedItems, getProfileBannerUrl, updateProfileBannerUrl } from '../repos/players.js';
+import { getPlayerByOsuId, getPlayerByUsername, getProfileBannerUrl, updateProfileBannerUrl } from '../repos/players.js';
 import { getLivePlayerDzpp } from '../repos/dzpp.js';
 import { findCurrent } from '../repos/rounds.js';
+import { findByOsuId as findUserByOsuId } from '../repos/users.js';
 import { fetchPublicUser } from '../services/osu.js';
+import { rateLimit } from '../middleware/rateLimit.js';
+import { validateBannerImage } from '../services/bannerImage.js';
 
 const router = Router();
+const bannerUploadLimit = rateLimit({
+  limit: 6,
+  windowMs: 60 * 60 * 1000,
+  what: 'profile banner uploads',
+});
 
 router.get('/:userId/challenge-collection', async (req, res) => {
   const userId = Number(req.params.userId);
@@ -91,7 +94,10 @@ router.post('/challenge-collection/gift', requireAuth, async (req, res) => {
   }
 
   try {
-    await transferChallengeMap(req.user!.id, roundId, submissionId, recipientUsername);
+    const osuRecipient = await fetchPublicUser(recipientUsername);
+    const recipient = await findUserByOsuId(osuRecipient.id);
+    if (!recipient) throw new Error('Recipient player was not found.');
+    await transferChallengeMap(req.user!.id, roundId, submissionId, recipient.id);
     res.json({ ok: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Could not gift challenge map';
@@ -101,7 +107,6 @@ router.post('/challenge-collection/gift', requireAuth, async (req, res) => {
 
 const PROFILE_BANNER_DIR = join(process.cwd(), 'uploads', 'profile-banners');
 const PROFILE_BANNER_MAX_BYTES = 5 * 1024 * 1024;
-
 const profileBannerUpload = multer({
   dest: PROFILE_BANNER_DIR,
   limits: {
@@ -155,6 +160,7 @@ const runProfileBannerUpload = (
 router.put(
   '/:userId/banner',
   requireAuth,
+  bannerUploadLimit,
   (req, res, next) => {
     const userId = Number(req.params.userId);
 
@@ -184,24 +190,25 @@ router.put(
       return;
     }
 
-    const extensionByMime: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/gif': '.gif',
-    };
-
-    const extension = extensionByMime[file.mimetype];
-
-    if (!extension) {
+    let detected: Awaited<ReturnType<typeof validateBannerImage>>;
+    try {
+      detected = await validateBannerImage(await readFile(file.path));
+    } catch (err) {
       await unlink(file.path).catch(() => undefined);
-      res.status(400).json({
-        error: 'Unsupported banner image type',
-      });
+      console.error('[players] banner validation failed:', err instanceof Error ? err.message : err);
+      res.status(400).json({ error: 'Use a valid JPEG, PNG, WebP, or GIF up to 4096?2048 pixels. Animations must have at most 120 frames and 32 million total pixels.' });
       return;
     }
 
-    const previousBannerUrl = await getProfileBannerUrl(userId);
+    let previousBannerUrl: Awaited<ReturnType<typeof getProfileBannerUrl>>;
+    try {
+      previousBannerUrl = await getProfileBannerUrl(userId);
+    } catch (err) {
+      await unlink(file.path).catch(() => undefined);
+      console.error('[players] banner lookup failed:', err instanceof Error ? err.message : err);
+      res.status(500).json({ error: 'Banner upload failed' });
+      return;
+    }
 
     if (previousBannerUrl === undefined) {
       await unlink(file.path).catch(() => undefined);
@@ -209,7 +216,7 @@ router.put(
       return;
     }
 
-    const filename = `${userId}-${randomUUID()}${extension}`;
+    const filename = `${userId}-${randomUUID()}${detected.extension}`;
     const newPath = join(PROFILE_BANNER_DIR, filename);
     const bannerUrl = `/uploads/profile-banners/${filename}`;
 
@@ -259,53 +266,6 @@ router.put(
   },
 );
 
-// ── GET /api/players/:userId/shop-items ────────────────────────────────────
-//
-// Registered BEFORE /:username so Express matches the two-segment path first.
-// (Path depth already prevents ambiguity: /:username only matches one segment,
-// /:userId/shop-items matches two. Explicit ordering is a belt-and-suspenders.)
-
-router.get('/:userId/shop-items', async (req, res) => {
-  const userId = Number(req.params.userId);
-
-  if (!Number.isSafeInteger(userId) || userId <= 0) {
-    res.status(400).json({ error: 'userId must be a positive integer' });
-    return;
-  }
-
-  try {
-    const rows = await getPlayerOwnedItems(userId);
-
-    res.json(
-      rows.map((row) => ({
-        itemId: row.item_id,
-        name: row.name,
-        description: row.description,
-        category: row.category,
-        profileSlot: row.profile_slot,
-        artwork:
-          row.artwork_url === null
-            ? null
-            : {
-                url: row.artwork_url,
-                altText: row.artwork_alt_text ?? '',
-                assetType: row.artwork_asset_type,
-                isAnimated: row.artwork_is_animated,
-                frameInnerDiameterRatio: row.artwork_frame_inner_diameter_ratio ?? undefined,
-              },
-        acquiredAt: row.acquired_at.toISOString(),
-        season: row.season,
-      })),
-    );
-  } catch (err) {
-    console.error(
-      '[players] owned items failed:',
-      err instanceof Error ? (err.stack ?? err.message) : err,
-    );
-    res.status(503).json({ error: 'Player items unavailable' });
-  }
-});
-
 // ── GET /api/players/:username ─────────────────────────────────────────────
 //
 // Username matching is case-insensitive (lower() on both sides in the query).
@@ -321,7 +281,20 @@ router.get('/:username', async (req, res) => {
   }
 
   try {
-    const row = await getPlayerByUsername(username);
+    let osuUser: Awaited<ReturnType<typeof fetchPublicUser>> | null = null;
+    let row = null;
+    try {
+      osuUser = await fetchPublicUser(username);
+      row = await getPlayerByOsuId(osuUser.id);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes('failed: 404')) {
+        res.status(404).json({ error: 'Player not found' });
+        return;
+      }
+      console.warn('[players] osu! username resolution unavailable, using local profile fallback:', username, message);
+      row = await getPlayerByUsername(username);
+    }
 
     if (row === null) {
       res.status(404).json({ error: 'Player not found' });
@@ -335,17 +308,10 @@ router.get('/:username', async (req, res) => {
     let countryRank: number | null = null;
     let osuPp: number | null = null;
     let globalRank = row.global_rank;
-    try {
-      const osuUser = await fetchPublicUser(row.osu_id);
+    if (osuUser) {
       globalRank = osuUser.statistics?.global_rank ?? globalRank;
       countryRank = osuUser.statistics?.country_rank ?? null;
       osuPp = osuUser.statistics?.pp ?? null;
-    } catch (err) {
-      console.warn(
-        '[players] live osu! profile stats unavailable:',
-        username,
-        err instanceof Error ? err.message : err,
-      );
     }
 
     res.json({
@@ -371,13 +337,6 @@ router.get('/:username', async (req, res) => {
       totalChallengeScore: Number(row.total_challenge_score),
       approvedBeatmaps: row.approved_beatmaps,
       votesReceived: row.votes_received,
-      duelPp: row.duel_pp,
-      duelPpRank: row.duel_pp_rank,
-      duelHistory: row.duel_history.map((entry) => ({
-        duelId: entry.duel_id,
-        createdAt: entry.created_at,
-        amount: entry.amount,
-      })),
     });
   } catch (err) {
     console.error(

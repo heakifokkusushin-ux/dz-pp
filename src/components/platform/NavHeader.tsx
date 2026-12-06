@@ -12,10 +12,7 @@ import {
   ChevronDown,
   Archive,
   BarChart2,
-  ShoppingBag,
-  UserRound,
-  Swords,
-  ShieldCheck,
+  Snowflake,
 } from 'lucide-react';
 
 export interface AuthUser {
@@ -63,11 +60,11 @@ export const phaseConfig: Record<Phase, { label: string; color: string; bar: str
   },
   challenge: {
     label: 'CHALLENGE PHASE',
-    color: 'text-purple-400',
-    bar: 'bg-purple-500',
-    badgeBg: 'bg-purple-500/10',
-    badgeBorder: 'border-purple-500/25',
-    dot: 'bg-purple-400',
+    color: 'text-cyan-300',
+    bar: 'bg-cyan-400',
+    badgeBg: 'bg-cyan-400/10',
+    badgeBorder: 'border-cyan-400/25',
+    dot: 'bg-cyan-300',
   },
 };
 
@@ -77,15 +74,11 @@ const navItems: { key: PlatformPage; label: string; icon: React.ReactNode }[] = 
   { key: 'vote',      label: 'Vote',      icon: <Trophy className="w-4 h-4" /> },
   { key: 'search',    label: 'Search',    icon: <Search className="w-4 h-4" /> },
   { key: 'rankings',  label: 'Rankings',  icon: <BarChart2 className="w-4 h-4" /> },
-  { key: 'compare',   label: 'Compare',   icon: <UserRound className="w-4 h-4" /> },
-  { key: 'duels',     label: 'Duels',     icon: <Swords className="w-4 h-4" /> },
-  { key: 'guild',     label: 'Guild',     icon: <ShieldCheck className="w-4 h-4" /> },
-  { key: 'shop',      label: 'Shop',      icon: <ShoppingBag className="w-4 h-4" /> },
+  { key: 'winter',    label: 'osu!Winter', icon: <Snowflake className="w-4 h-4" /> },
   { key: 'archive',   label: 'Archive',   icon: <Archive className="w-4 h-4" /> },
 ];
 
 interface NavHeaderProps {
-  courierSlot?: React.ReactNode;
   page: PlatformPage;
   phase: Phase;
   round: CurrentRound | null;
@@ -106,7 +99,6 @@ export function NavHeader({
   onLogin,
   onLogout,
   onLogoutEverywhere,
-  courierSlot,
 }: NavHeaderProps) {
   const cfg = phaseConfig[phase];
   const countdown = useCountdown(round?.endsAt);
@@ -196,20 +188,20 @@ export function NavHeader({
         {/* Phase badge — driven by the round; without one there is nothing to count down to. */}
         {round ? (
           <div
-            className={`hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-full border ${
-              frozen ? 'border-slate-700 bg-slate-800/40' : `${cfg.badgeBorder} ${cfg.badgeBg}`
+            className={`hidden xl:flex shrink-0 items-center gap-2 px-2.5 py-1 rounded-full whitespace-nowrap ${
+              frozen ? 'bg-slate-800/40' : cfg.badgeBg
             }`}
           >
             <div className={`w-1.5 h-1.5 rounded-full ${frozen ? 'bg-slate-500' : `${cfg.dot} animate-pulse`}`} />
             <span
-              className={`text-[10px] font-black tracking-widest uppercase font-mono ${
+              className={`text-[9px] font-black tracking-[0.12em] uppercase font-mono whitespace-nowrap ${
                 frozen ? 'text-slate-400' : cfg.color
               }`}
             >
               {frozen ? 'VOTING CLOSED' : cfg.label}
             </span>
-            <span className="text-slate-600">·</span>
-            <span className="text-[10px] text-slate-400 font-mono">
+            <span className="text-slate-600 leading-none">·</span>
+            <span className="text-[9px] text-slate-400 font-mono whitespace-nowrap">
               {frozen
                 ? round.winnerStatus === 'tiebreak'
                   ? 'tie unresolved'
@@ -226,8 +218,7 @@ export function NavHeader({
           </div>
         )}
 
-        {courierSlot}
-                {/* Auth */}
+        {/* Auth */}
         {user ? (
           <div ref={profileMenuRef} className="relative">
             <button

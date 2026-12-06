@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isCountryCode, normalise } from './allowedCountries.js';
-import { canEnterChallenge, canParticipate, isEligible, type UserRow } from './users.js';
+import { canEnterChallenge, canParticipate, isCurrentAdmin, isEligible, type UserRow } from './users.js';
 
 const user = (country: string): UserRow => ({
   id: 1,
@@ -68,6 +68,16 @@ describe('allowedCountries helpers', () => {
     expect(isCountryCode('')).toBe(false);
     expect(isCountryCode(undefined)).toBe(false);
     expect(isCountryCode(12)).toBe(false);
+  });
+});
+
+describe('isCurrentAdmin', () => {
+  it('uses the current configured osu! ids rather than the stored is_admin cache', () => {
+    const row = user('DZ');
+    row.is_admin = true;
+
+    expect(isCurrentAdmin(row, [])).toBe(false);
+    expect(isCurrentAdmin(row, [4907876])).toBe(true);
   });
 });
 

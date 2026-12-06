@@ -11,12 +11,10 @@ import {
   Check,
   X,
 } from 'lucide-react';
-import { TitleRenderer } from '../TitleRenderer';
 import { PlayerAvatar } from './PlayerAvatar';
 import { api, type ApiRankingEntry } from '../../../api/client';
 import type { ApiPlayerDzppMap, ApiPlayerDzppRound } from '../../../types/player';
 import { averagePlacement, monthLabel } from '../../../lib/rankings';
-import type { ShopProfile } from '../shop/shop.types';
 
 // ── ONE PLAYER'S DZPP ─────────────────────────────────────────────────────────
 //
@@ -278,7 +276,6 @@ function MapResult({ map }: { map: ApiPlayerDzppMap }) {
 export function PlayerRankingDetail({ entry, scope, year, scopeLabel, onBack }: PlayerRankingDetailProps) {
   const [history, setHistory] = useState<ApiPlayerDzppRound[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [shopProfile, setShopProfile] = useState<ShopProfile | null>(null);
 
   // Re-read when the season or scope changes, so the history always describes the table it
   // was opened from. client.ts resolves a failed read and an empty one both to null, hence
@@ -297,22 +294,8 @@ export function PlayerRankingDetail({ entry, scope, year, scopeLabel, onBack }: 
     return () => { live = false; };
   }, [entry.userId, scope, year]);
 
-  useEffect(() => {
-    let live = true;
-    setShopProfile(null);
-    void api.shop.publicProfile(entry.userId).then((result) => {
-      if (live && result.ok) setShopProfile(result.data);
-    });
-    return () => { live = false; };
-  }, [entry.userId]);
-
   const rounds = history ?? [];
   const average = averagePlacement(rounds);
-  const equipped = new Map(shopProfile?.equipped.map((item) => [item.profileSlot, item]) ?? []);
-  const title = equipped.get('title');
-  const badge = equipped.get('badge');
-  const frame = equipped.get('frame');
-  const usernameDecoration = equipped.get('username_decoration');
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 pb-16">
@@ -334,7 +317,6 @@ export function PlayerRankingDetail({ entry, scope, year, scopeLabel, onBack }: 
     username={entry.username}
     avatarUrl={entry.avatarUrl}
     size={72}
-    frame={frame}
   />
 </div>
           </div>
@@ -343,15 +325,6 @@ export function PlayerRankingDetail({ entry, scope, year, scopeLabel, onBack }: 
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-lg" aria-hidden="true">🇩🇿</span>
               <h1 className="text-2xl font-black text-white truncate">{entry.username}</h1>
-              {usernameDecoration && (
-                <img src={usernameDecoration.artwork.url} alt={usernameDecoration.artwork.altText} title={usernameDecoration.name} className="h-6 w-10 rounded object-cover" />
-              )}
-              {badge && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] font-black text-amber-300" title={badge.artwork.altText}>
-                  <img src={badge.artwork.url} alt="" className="h-3.5 w-3.5 rounded-sm object-cover" />
-                  {badge.name}
-                </span>
-              )}
               {/* The osu! profile, because this platform has no profile page of its own. */}
               <a
                 href={`https://osu.ppy.sh/users/${entry.osuId}`}
@@ -366,7 +339,6 @@ export function PlayerRankingDetail({ entry, scope, year, scopeLabel, onBack }: 
             <p className="text-[12px] text-slate-500 font-mono mt-1">
               {scopeLabel} DZPP rank <span className="text-white font-bold">#{entry.rank}</span> · Algeria
             </p>
-            {title && <p className="mt-2 text-xs font-black uppercase tracking-wider text-amber-400">{title.name}</p>}
           </div>
 
           <div className="text-right self-start sm:self-center">

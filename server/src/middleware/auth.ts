@@ -10,6 +10,7 @@ import {
   canEnterChallenge,
   canParticipate,
   findByOsuId,
+  isCurrentAdmin,
   type Capability,
   type CapabilityOverride,
   type UserRow,
@@ -100,7 +101,7 @@ export async function optionalAuth(
 
 export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   await requireAuth(req, res, () => {
-    if (!req.user?.is_admin) {
+    if (!req.user || !isCurrentAdmin(req.user)) {
       res.status(403).json({ error: 'Admin access required' });
       return;
     }

@@ -132,11 +132,15 @@ const load = useCallback(async () => {
   };
 
   const handleDelete = async (id: number) => {
+    if (deletingId !== null) return;
     setDeletingId(id);
+    setSendError(null);
     const result = await api.admin.deleteChatMessage(id);
     setDeletingId(null);
     if (result.ok) {
       setMessages((prev) => prev.filter((m) => m.id !== id));
+    } else {
+      setSendError(`Could not delete message: ${result.error}`);
     }
   };
 
@@ -144,12 +148,12 @@ const load = useCallback(async () => {
 
   return (
     <div
-      className="bg-[#0d1526] border border-purple-500/20 rounded-2xl flex flex-col overflow-hidden"
+      className="bg-[#0d1526] border border-cyan-400/20 rounded-2xl flex flex-col overflow-hidden transition-colors duration-300"
       style={{ height: '480px' }}
     >
       {/* Header */}
       <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-800/60 flex-shrink-0">
-        <MessageSquare className="w-4 h-4 text-purple-400" />
+        <MessageSquare className="w-4 h-4 text-cyan-300" />
         <span className="text-sm font-black text-white">#challenge-chat</span>
         <span className="ml-auto text-[10px] text-slate-600 font-mono uppercase tracking-wider">
           Challenge phase only
@@ -224,14 +228,14 @@ const load = useCallback(async () => {
                               isMe
                                 ? 'text-amber-400'
                                 : msg.isAdmin
-                                ? 'text-purple-300'
+                                ? 'text-cyan-200'
                                 : 'text-white'
                             }`}
                           >
                             {msg.username}
                           </span>
                           {msg.isAdmin && (
-                            <span className="inline-flex items-center gap-0.5 text-[9px] font-black uppercase tracking-wider text-purple-400 bg-purple-500/10 border border-purple-500/20 px-1.5 py-0.5 rounded-full">
+                            <span className="inline-flex items-center gap-0.5 text-[9px] font-black uppercase tracking-wider text-cyan-300 bg-cyan-400/10 border border-cyan-400/20 px-1.5 py-0.5 rounded-full">
                               <ShieldCheck className="w-2.5 h-2.5" />
                               Admin
                             </span>
@@ -291,7 +295,7 @@ const load = useCallback(async () => {
               placeholder="Message #challenge-chat"
               maxLength={MAX_BODY}
               rows={1}
-              className="flex-1 bg-slate-900/80 border border-slate-700/60 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-600 resize-none focus:outline-none focus:border-purple-500/50 transition-colors leading-relaxed"
+              className="flex-1 bg-slate-900/80 border border-slate-700/60 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-600 resize-none focus:outline-none focus:border-cyan-400/50 transition-colors duration-200 leading-relaxed"
               style={{ minHeight: '40px', maxHeight: '120px' }}
               onInput={(e) => {
                 const el = e.currentTarget;
@@ -303,7 +307,7 @@ const load = useCallback(async () => {
               type="button"
               onClick={() => void handleSend()}
               disabled={sending || draft.trim() === ''}
-              className="flex-shrink-0 p-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              className="flex-shrink-0 p-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
               title="Send (Enter)"
             >
               <Send className="w-4 h-4" />

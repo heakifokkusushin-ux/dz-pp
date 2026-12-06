@@ -1,13 +1,4 @@
 import type { ApiPlayerDzppMap, ApiPlayerDzppRound, ApiPlayerProfile } from '../types/player';
-import type {
-  DzpLedgerEntry,
-  OwnershipTransfer,
-  ShopArtwork,
-  ShopItem,
-  ShopProfile,
-  ShopSnapshot,
-  TransactionResult,
-} from '../components/platform/shop/shop.types';
 export interface ApiUser {
   id: number;
   osuId: number;
@@ -36,48 +27,6 @@ export interface ApiUser {
    * canEnterChallenge in server/src/repo/users.ts.
    */
   canChallenge: boolean;
-}
-
-export interface ApiDuel {
-  id: number;
-  status: 'open' | 'live' | 'settled';
-  challenger: string;
-  challengerAvatar?: string;
-  opponent?: string;
-  opponentAvatar?: string;
-  title: string;
-  artist: string;
-  difficulty: string;
-  stars: number;
-  mods: string;
-  requirement: string;
-  stake: number;
-  endsAt: string;
-  challengerScore?: number;
-  opponentScore?: number;
-  challengerAccuracy?: number;
-  opponentAccuracy?: number;
-  challengerMisses?: number;
-  opponentMisses?: number;
-  challengerScoreId?: number;
-  opponentScoreId?: number;
-  difficultyId: number;
-  beatmapsetId?: number;
-  coverUrl?: string;
-  previewUrl?: string;
-  mapper?: string;
-  bpm?: number;
-  lengthSeconds?: number;
-  cs?: number | null;
-  ar?: number | null;
-  od?: number | null;
-  hp?: number | null;
-  maxCombo?: number | null;
-  mapStatus?: string;
-  challengerUserId: number;
-  opponentUserId?: number;
-  challengerReplayReady?: boolean;
-  opponentReplayReady?: boolean;
 }
 
 export interface ApiRound {
@@ -278,6 +227,119 @@ export interface ApiChallengeScore {
   /** Null when an administrator entered this by hand rather than importing it. */
   osuScoreId: number | null;
   submittedAt: string;
+}
+
+export interface ApiWinterRequirements {
+  challengeRequirement?: 'Full Combo' | 'Best Accuracy' | 'Lowest Miss Count' | 'Top #1 Score';
+  minAccuracy?: number;
+  maxMisses?: number;
+  minCombo?: number;
+  fullCombo?: boolean;
+  requiredMods?: string[];
+  forbiddenMods?: string[];
+}
+
+export interface ApiWinterLeaderboardEntry {
+  position: number;
+  userId: number;
+  osuId: string | number;
+  username: string;
+  avatarUrl: string;
+  score: number;
+  accuracy: number;
+  misses: number;
+  maxCombo: number;
+  mods: string;
+  pp: number | null;
+  qualified: boolean;
+  endedAt: string;
+  winner: boolean;
+}
+
+export interface ApiWinterDay {
+  id: number;
+  dayNumber: number;
+  beatmapId: number | null;
+  beatmapsetId: number | null;
+  title: string | null;
+  artist: string | null;
+  mapper: string | null;
+  difficultyName: string | null;
+  coverUrl: string;
+  previewUrl: string;
+  stars: number | null;
+  modRequirement: string;
+  requirements: ApiWinterRequirements;
+  publishMode: 'automatic' | 'manual';
+  scheduledAt: string;
+  scheduleOverridden: boolean;
+  publishedAt: string | null;
+  status: 'draft' | 'published' | 'locked';
+  winnerUserId: number | null;
+  winnerStatus: 'pending' | 'needs_resolution' | 'resolved' | 'no_eligible_scores';
+  leaderboard: ApiWinterLeaderboardEntry[];
+}
+
+export interface ApiWinterStanding {
+  userId: number;
+  username: string;
+  avatarUrl: string;
+  wins: number;
+  seconds: number;
+  thirds: number;
+  manualOrder: number | null;
+}
+
+export interface ApiWinterUpdate {
+  id: number;
+  dayId: number | null;
+  type: 'daily_release' | 'leader_change' | 'provisional_standings' | 'admin';
+  content: string;
+  createdAt: string;
+}
+
+export interface ApiWinterChatMessage {
+  id: number;
+  editionId: number;
+  userId: number;
+  username: string;
+  avatarUrl: string;
+  isAdmin: boolean;
+  body: string;
+  createdAt: string;
+}
+
+export interface ApiWinterChat {
+  editionId: number | null;
+  status: 'live' | 'completed' | null;
+  messages: ApiWinterChatMessage[];
+}
+
+export interface ApiWinterAvailableScore {
+  osuScoreId: number;
+  score: number;
+  accuracy: number;
+  misses: number;
+  maxCombo: number;
+  mods: string;
+  pp: number | null;
+  rank: string;
+  endedAt: string | null;
+}
+
+export interface ApiWinterDashboard {
+  edition: { id: number; name: string; startDate: string; publishTime: string; status: 'draft' | 'live' | 'completed'; closesAt: string | null; standingsFinal: boolean } | null;
+  days: ApiWinterDay[];
+  standings: ApiWinterStanding[];
+  updates: ApiWinterUpdate[];
+}
+
+export interface ApiWinterAdminData {
+  editions: Array<{
+    id: number; name: string; startDate: string; publishTime: string;
+    status: 'draft' | 'live' | 'completed'; closesAt: string | null; days: ApiWinterDay[]; standings: ApiWinterStanding[]; standingsFinal: boolean;
+  }>;
+  discord: { configured: boolean; dailyReleaseEnabled: boolean; provisionalStandingsEnabled: boolean; firstPlaceChangesEnabled: boolean };
 }
 
 /**
@@ -724,17 +786,6 @@ export type ApiResult<T> =
 
 export type ApiReadResult<T> = ApiResult<T>;
 
-export interface ApiShopItemAsset {
-  id: string;
-  assetType: ShopArtwork['assetType'];
-  url: string;
-  altText: string;
-  frameInnerDiameterRatio: number | null;
-  isAnimated: boolean;
-  isActive: boolean;
-  createdAt: string;
-}
-
 // ── Player profile types ───────────────────────────────────────────────────────
 
 /**
@@ -749,29 +800,3 @@ export interface ApiShopItemAsset {
  */
 
 
-/**
- * One owned Shop item as returned by GET /api/players/:userId/shop-items.
- *
- * Only items the player currently holds are included. For stealable titles the
- * server checks currentOwner.userId before including the row, so a lost title
- * is never surfaced here.
- *
- * `artwork` is null when the item has no active asset.
- */
-export interface ApiPlayerShopItem {
-  itemId: string;
-  name: string;
-  description: string;
-  /** Mirrors ShopItem['category']. */
-  category: ShopItem['category'];
-  /** Mirrors ShopItem['profileSlot']. Null for profile_decoration items. */
- profileSlot: ShopItem['profileSlot'];
-artwork: Pick<
-  ShopArtwork,
-  'url' | 'altText' | 'assetType' | 'isAnimated' | 'frameInnerDiameterRatio'
-> | null;
-  /** ISO 8601 timestamp of acquisition (purchase, steal, or admin grant). */
-  acquiredAt: string;
-  /** Season number in which the item was acquired. */
-  season: number;
-}

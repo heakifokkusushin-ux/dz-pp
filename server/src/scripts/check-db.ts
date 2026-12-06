@@ -1,3 +1,4 @@
+import { databaseConfig } from '../databaseConfig.js';
 // Pre-migration connectivity check.
 //
 // Reads DATABASE_URL through dotenv and pg — the same path server/src/db.ts uses
@@ -12,7 +13,7 @@ import { resolveTarget, printTarget } from './guard.js';
 const target = resolveTarget();
 printTarget(target);
 
-const pool = new pg.Pool({ connectionString: target.url, connectionTimeoutMillis: 5000 });
+const pool = new pg.Pool({ ...databaseConfig(target.url), connectionTimeoutMillis: 5000 });
 
 try {
   const { rows } = await pool.query<{ db: string; usr: string; ver: string }>(

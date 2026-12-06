@@ -108,18 +108,12 @@ export async function transferChallengeMap(
   senderId: number,
   roundId: number,
   submissionId: number,
-  recipientUsername: string,
+  recipientId: number,
 ): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
-    const recipient = await client.query<{ id: number; username: string }>(
-      'SELECT id, username FROM users WHERE lower(username) = lower($1) LIMIT 1',
-      [recipientUsername.trim()],
-    );
-    if (recipient.rowCount === 0) throw new Error('Recipient player was not found.');
-    const recipientId = recipient.rows[0].id;
     if (recipientId === senderId) throw new Error('You cannot gift a challenge map to yourself.');
 
     const winner = await client.query<{ user_id: number }>(

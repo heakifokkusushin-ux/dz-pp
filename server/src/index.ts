@@ -14,28 +14,26 @@ import votesRouter from './routes/votes.js';
 import adminRouter from './routes/admin.js';
 import challengeRouter from './routes/challenge.js';
 import rankingsRouter from './routes/rankings.js';
-import shopRouter from './routes/shop.js';
 import playersRouter from './routes/players.js';
-import dzpRouter from './routes/dzp.js';
 import searchRouter from './routes/search.js';
 import favoritesRouter from './routes/favorites.js';
 import settingsRouter from './routes/settings.js';
 import commentsRouter from './routes/comments.js';
 import challengeChatRouter from './routes/challengeChat.js';
 import platformRouter from './routes/platform.js';
-import duelsRouter from './routes/duels.js';
-import guildRouter from './routes/guild.js';
-import beatmapHuntsRouter from './routes/beatmapHunts.js';
-import guildAdminRouter from './routes/guildAdmin.js';
-import { runGuildMaintenance } from './services/guildMaintenance.js';
+import winterRouter from './routes/winter.js';
+import { publishDueWinterDays } from './services/winter.js';
+import { configureRenderTrustProxy, configureSecurityHeaders, mountPublicUploads } from './httpInfrastructure.js';
 
 const app = express();
 app.disable('x-powered-by');
+configureRenderTrustProxy(app);
 // Render assigns the port to bind via PORT and marks the service failed if
 // nothing binds it within the health-check timeout. API_PORT is kept as the
 // local-dev override; never set both in production.
 const PORT = parseInt(process.env.PORT ?? process.env.API_PORT ?? '3001', 10);
 const isProduction = process.env.NODE_ENV === 'production';
+configureSecurityHeaders(app, isProduction);
 
 // Repo layout: <root>/dist (client build) and <root>/server/dist/index.js (this
 // file, compiled). So from dist/index.js, the client build is ../../dist.
@@ -46,19 +44,7 @@ const clientDistPath = path.resolve(__dirname, '../../dist');
 // without it, rather than silently allowing localhost on a deployed host.
 app.use(cors({ origin: env.clientOrigin, credentials: true }));
 app.use(express.json());
-app.use(
-  '/uploads',
-  express.static(path.resolve(process.cwd(), 'uploads')),
-);
-app.use(
-  '/replayviewer',
-  express.static(path.resolve(process.cwd(), '..', 'osu-replayer', 'viewer')),
-);
-app.use(
-  '/vendor/replayviewer-js',
-  express.static(path.resolve(process.cwd(), '..', 'osu-replayer', 'vendor', 'replayviewer-js')),
-);
-
+mountPublicUploads(app);
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -74,21 +60,16 @@ app.use('/api/rounds', roundsRouter);
 app.use('/api/submissions', submissionsRouter);
 app.use('/api/votes', votesRouter);
 app.use('/api/challenge', challengeRouter);
+app.use('/api/winter', winterRouter);
 app.use('/api/rankings', rankingsRouter);
 app.use('/api/search', searchRouter);
 app.use('/api/favorites', favoritesRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/comments', commentsRouter);
 app.use('/api/challenge/chat', challengeChatRouter);
-app.use('/api/shop', shopRouter);
 app.use('/api/players', playersRouter);
-app.use('/api/dzp', dzpRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/platform', platformRouter);
-app.use('/api/duels', duelsRouter);
-app.use('/api/guild', guildRouter);
-app.use('/api/beatmap-hunts', beatmapHuntsRouter);
-app.use('/api/admin/guild', guildAdminRouter);
 // Stable read-only public API namespace. The same handlers are deliberately reused so
 // the public API cannot drift from the normal application contract.
 app.use('/api/v1', platformRouter);
@@ -154,13 +135,45 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: 'Something went wrong. Try again.' });
 });
 
-// Hunts and Guild Loans have time-based settlement rules. Keep the maintenance loop
-// lightweight and idempotent so a restart cannot duplicate payouts.
-void runGuildMaintenance();
-setInterval(() => {
-  void runGuildMaintenance();
+const maintenanceTimer = setInterval(() => {
+  void publishDueWinterDays().catch((error) => console.error('[winter] scheduler failed:', error instanceof Error ? error.message : error));
 }, 60_000);
+void publishDueWinterDays().catch((error) => console.error('[winter] startup scheduler failed:', error instanceof Error ? error.message : error));
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`osudz API listening on http://localhost:${PORT}`);
 });
+
+let shuttingDown = false;
+
+async function shutdown(signal: 'SIGTERM' | 'SIGINT'): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  clearInterval(maintenanceTimer);
+  console.log(`[api] ${signal} received; closing HTTP and database connections`);
+
+  const forcedExit = setTimeout(() => {
+    console.error('[api] graceful shutdown timed out; forcing exit');
+    process.exit(1);
+  }, 25_000);
+  forcedExit.unref();
+
+  server.close(async (error) => {
+    if (error) {
+      console.error('[api] HTTP server close failed:', error);
+      process.exitCode = 1;
+    }
+
+    try {
+      await pool.end();
+    } catch (poolError) {
+      console.error('[api] database pool close failed:', poolError);
+      process.exitCode = 1;
+    } finally {
+      clearTimeout(forcedExit);
+    }
+  });
+}
+
+process.once('SIGTERM', () => void shutdown('SIGTERM'));
+process.once('SIGINT', () => void shutdown('SIGINT'));

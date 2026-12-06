@@ -68,7 +68,7 @@ export function authorizeUrl(state: string): string {
 
 /** Exchanges the callback code for an access token. Throws on any non-2xx. */
 export async function exchangeCode(code: string): Promise<string> {
-  const res = await fetch(TOKEN_URL, {
+  const res = await fetchWithTransport(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
@@ -78,7 +78,7 @@ export async function exchangeCode(code: string): Promise<string> {
       grant_type: 'authorization_code',
       redirect_uri: env.osuRedirectUri,
     }),
-  });
+  }, { retryTransient: false });
 
   if (!res.ok) {
     // Body is logged server-side only; it can name the misconfigured field
@@ -92,7 +92,7 @@ export async function exchangeCode(code: string): Promise<string> {
 }
 
 export async function fetchMe(accessToken: string): Promise<OsuMe> {
-  const res = await fetch(`${API_BASE}/me`, {
+  const res = await fetchOsuApi(`${API_BASE}/me`, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
   });
   if (!res.ok) throw new Error(`osu! GET /me failed: ${res.status}`);
@@ -105,9 +105,7 @@ export async function fetchMe(accessToken: string): Promise<OsuMe> {
 }
 
 export async function fetchPublicUser(username: string): Promise<OsuMe> {
-  const res = await fetch(`${API_BASE}/users/${encodeURIComponent(username)}/osu`, {
-    headers: { Authorization: `Bearer ${await getAppToken()}`, Accept: 'application/json' },
-  });
+  const res = await fetchWithAppToken(`${API_BASE}/users/${encodeURIComponent(username)}/osu`);
   if (!res.ok) throw new Error(`osu! GET /users/${username}/osu failed: ${res.status}`);
   const user = (await res.json()) as OsuMe;
   if (!Number.isInteger(user.id) || !user.username) throw new Error('osu! user response was invalid');
@@ -122,9 +120,9 @@ export async function fetchPublicUserBestScores(userId: number | string, limit =
     limit: String(Math.min(Math.max(limit, 1), 10)),
     offset: '0',
   });
-  const res = await fetch(`${API_BASE}/users/${encodeURIComponent(String(userId))}/scores/best?${params.toString()}`, {
-    headers: { Authorization: `Bearer ${await getAppToken()}`, Accept: 'application/json' },
-  });
+  const res = await fetchWithAppToken(
+    `${API_BASE}/users/${encodeURIComponent(String(userId))}/scores/best?${params.toString()}`,
+  );
   if (!res.ok) throw new Error(`osu! GET /users/${userId}/scores/best failed: ${res.status}`);
   const scores = (await res.json()) as unknown[];
   return scores.map((score) => {
@@ -193,10 +191,19 @@ export interface OsuBeatmap {
 }
 
 let appToken: { value: string; expiresAt: number } | null = null;
+let appTokenRefresh: Promise<string> | null = null;
 
 const OSU_REQUEST_INTERVAL_MS = 200;
-const OSU_RATE_LIMIT_MAX_RETRIES = 5;
+const OSU_REQUEST_TIMEOUT_MS = 8_000;
+const OSU_REQUEST_MAX_RETRIES = 2;
+const OSU_RETRY_BASE_DELAY_MS = 500;
+const OSU_RETRY_MAX_DELAY_MS = 5_000;
 let nextOsuRequestAt = 0;
+
+interface TransportOptions {
+  retryTransient?: boolean;
+  throttle?: boolean;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -211,30 +218,77 @@ async function waitForOsuRequestSlot() {
 
 function retryAfterMs(res: Response): number {
   const value = res.headers.get('retry-after');
-  if (!value) return 10_000;
+  if (!value) return OSU_RETRY_BASE_DELAY_MS;
 
   const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.max(0, seconds * 1000);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(OSU_RETRY_MAX_DELAY_MS, Math.max(0, seconds * 1000));
+  }
 
   const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp) ? Math.max(0, timestamp - Date.now()) : 10_000;
+  return Number.isFinite(timestamp)
+    ? Math.min(OSU_RETRY_MAX_DELAY_MS, Math.max(0, timestamp - Date.now()))
+    : OSU_RETRY_BASE_DELAY_MS;
+}
+
+function retryDelayMs(res: Response | null, attempt: number): number {
+  if (res?.status === 429) return retryAfterMs(res);
+  return Math.min(OSU_RETRY_MAX_DELAY_MS, OSU_RETRY_BASE_DELAY_MS * (2 ** attempt));
+}
+
+function isTransientStatus(status: number): boolean {
+  return status === 429 || (status >= 500 && status <= 599);
+}
+
+function isRetryableMethod(init?: RequestInit): boolean {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  return method === 'GET' || method === 'HEAD';
+}
+
+function requestSignal(signal?: AbortSignal | null): AbortSignal {
+  const timeout = AbortSignal.timeout(OSU_REQUEST_TIMEOUT_MS);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+async function fetchWithTransport(
+  input: string | URL,
+  init?: RequestInit,
+  options: TransportOptions = {},
+): Promise<Response> {
+  const retryTransient = options.retryTransient ?? isRetryableMethod(init);
+
+  for (let attempt = 0; ; attempt++) {
+    if (options.throttle !== false) await waitForOsuRequestSlot();
+
+    let res: Response;
+    try {
+      res = await fetch(input, { ...init, signal: requestSignal(init?.signal) });
+    } catch (error) {
+      if (init?.signal?.aborted || !retryTransient || attempt >= OSU_REQUEST_MAX_RETRIES) throw error;
+      const delayMs = retryDelayMs(null, attempt);
+      console.warn(`[osu] network request failed; retrying after ${delayMs}ms`);
+      await sleep(delayMs);
+      continue;
+    }
+
+    if (!retryTransient || !isTransientStatus(res.status) || attempt >= OSU_REQUEST_MAX_RETRIES) {
+      return res;
+    }
+
+    const delayMs = retryDelayMs(res, attempt);
+    await res.body?.cancel().catch(() => undefined);
+    console.warn(`[osu] transient ${res.status}; retrying after ${delayMs}ms`);
+    await sleep(delayMs);
+  }
 }
 
 /**
- * Score synchronization uses this gate for every osu! API request. Requests are
- * serialized with a 200ms minimum interval and 429 responses honor Retry-After
- * before retrying, with a finite retry budget so a bad upstream cannot hang maintenance forever.
+ * Shared osu! transport for application API requests. Requests are serialized with a
+ * 200ms minimum interval, bounded by an AbortSignal timeout, and GET/HEAD requests retry
+ * transient 429/5xx/network failures with a finite backoff budget.
  */
 export async function fetchOsuApi(input: string | URL, init?: RequestInit): Promise<Response> {
-  for (let attempt = 0; ; attempt++) {
-    await waitForOsuRequestSlot();
-    const res = await fetch(input, init);
-    if (res.status !== 429 || attempt >= OSU_RATE_LIMIT_MAX_RETRIES) return res;
-
-    const delayMs = retryAfterMs(res);
-    console.warn(`[osu] rate limited (429); retrying after ${Math.ceil(delayMs / 1000)}s`);
-    await sleep(delayMs);
-  }
+  return fetchWithTransport(input, init);
 }
 
 /**
@@ -243,8 +297,16 @@ export async function fetchOsuApi(input: string | URL, init?: RequestInit): Prom
  */
 async function getAppToken(): Promise<string> {
   if (appToken && Date.now() < appToken.expiresAt) return appToken.value;
+  if (appTokenRefresh) return appTokenRefresh;
 
-  const res = await fetch(TOKEN_URL, {
+  appTokenRefresh = refreshAppToken().finally(() => {
+    appTokenRefresh = null;
+  });
+  return appTokenRefresh;
+}
+
+async function refreshAppToken(): Promise<string> {
+  const res = await fetchWithTransport(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
@@ -253,7 +315,7 @@ async function getAppToken(): Promise<string> {
       grant_type: 'client_credentials',
       scope: 'public',
     }),
-  });
+  }, { retryTransient: true });
 
   if (!res.ok) {
     throw new Error(`osu! client_credentials grant failed: ${res.status}`);
@@ -262,39 +324,28 @@ async function getAppToken(): Promise<string> {
   const body = (await res.json()) as { access_token?: string; expires_in?: number };
   if (!body.access_token) throw new Error('osu! client_credentials returned no access_token');
 
-  const ttlMs = Math.max(60, (body.expires_in ?? 86_400) - 60) * 1000;
+  const ttlMs = Math.max(1, (body.expires_in ?? 86_400) - 60) * 1000;
   appToken = { value: body.access_token, expiresAt: Date.now() + ttlMs };
   return appToken.value;
 }
 
-/** Downloads the raw .osr for a public osu! score. */
-export async function fetchScoreReplay(scoreId: number, ruleset: 'osu' | 'mania' = 'osu'): Promise<Buffer> {
-  const res = await fetch(`${API_BASE}/scores/${ruleset}/${scoreId}/download`, {
-    headers: { Authorization: `Bearer ${await getAppToken()}`, Accept: 'application/octet-stream' },
-  });
-  if (!res.ok) throw new Error(`osu! GET /scores/${ruleset}/${scoreId}/download failed: ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
-}
+async function fetchWithAppToken(input: string | URL, init: RequestInit = {}): Promise<Response> {
+  const token = await getAppToken();
+  const withToken = (value: string): RequestInit => {
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${value}`);
+    if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+    return { ...init, headers };
+  };
 
-/** Downloads the .osz archive containing the beatmap needed to render a replay. */
-export async function fetchBeatmapsetArchive(beatmapsetId: number): Promise<Buffer> {
-  const apiRes = await fetch(`${API_BASE}/beatmapsets/${beatmapsetId}/download`, {
-    headers: { Authorization: `Bearer ${await getAppToken()}`, Accept: 'application/octet-stream' },
-  });
-  if (apiRes.ok) return Buffer.from(await apiRes.arrayBuffer());
+  let res = await fetchOsuApi(input, withToken(token));
+  if (res.status !== 401) return res;
 
-  // The osu! API download route is documented but is restricted to lazer clients.
-  // Use a maintained public .osz mirror instead of Chimu, which is no longer a
-  // dependable source. The mirror returns the actual .osz bytes, not preview audio.
-  const mirrorRes = await fetch(`https://mirror.hinamizawa.ai/api/v1/hinai/d/${beatmapsetId}`, {
-    headers: {
-      Accept: 'application/octet-stream',
-      'User-Agent': 'osuDZ/3.2.7 (+https://github.com/osu-dz)',
-    },
-  });
-  if (mirrorRes.ok) return Buffer.from(await mirrorRes.arrayBuffer());
-
-  throw new Error(`Could not download beatmapset ${beatmapsetId}: osu! ${apiRes.status}, mirror ${mirrorRes.status}`);
+  await res.body?.cancel().catch(() => undefined);
+  if (appToken?.value === token) appToken = null;
+  const refreshed = await getAppToken();
+  res = await fetchOsuApi(input, withToken(refreshed));
+  return res;
 }
 
 const asNumber = (value: unknown): number | null => {
@@ -309,6 +360,17 @@ const asNumber = (value: unknown): number | null => {
 
   return null;
 };
+
+function readScoreId(raw: Record<string, unknown>): number | null {
+  return asNumber(raw.legacy_score_id) ?? asNumber(raw.id);
+}
+
+function readScoreTotal(raw: Record<string, unknown>): number | null {
+  return asNumber(raw.legacy_total_score)
+    ?? asNumber(raw.classic_total_score)
+    ?? asNumber(raw.total_score)
+    ?? asNumber(raw.score);
+}
 
 /** Same fields, but the status is whatever osu! reported — see fetchBeatmapAnyStatus. */
 export interface OsuBeatmapAnyStatus extends Omit<OsuBeatmap, 'mapStatus'> {
@@ -325,9 +387,7 @@ export interface OsuBeatmapAnyStatus extends Omit<OsuBeatmap, 'mapStatus'> {
  * flatten rather than two copies that could disagree about, say, BPM rounding.
  */
 export async function fetchBeatmapAnyStatus(difficultyId: number): Promise<OsuBeatmapAnyStatus> {
-  const res = await fetch(`${API_BASE}/beatmaps/${difficultyId}`, {
-    headers: { Authorization: `Bearer ${await getAppToken()}`, Accept: 'application/json' },
-  });
+  const res = await fetchWithAppToken(`${API_BASE}/beatmaps/${difficultyId}`);
 
   if (res.status === 404) throw new BeatmapNotFound('No such beatmap difficulty');
   if (!res.ok) throw new Error(`osu! GET /beatmaps/${difficultyId} failed: ${res.status}`);
@@ -441,8 +501,6 @@ export async function fetchUserRecentScoresForDifficulty(
   osuUserId: number,
   mode: 'osu' | 'mania' = 'osu'
 ): Promise<OsuScore[]> {
-  const token = await getAppToken();
-
   const limit = 100;
   const offset = 0;
 
@@ -452,11 +510,10 @@ export async function fetchUserRecentScoresForDifficulty(
     offset: String(offset),
   });
 
-  const res = await fetchOsuApi(
+  const res = await fetchWithAppToken(
     `${API_BASE}/users/${osuUserId}/scores/recent?${params.toString()}`,
     {
       headers: {
-        Authorization: `Bearer ${token}`,
         Accept: 'application/json',
       },
     }
@@ -493,7 +550,7 @@ export async function fetchUserRecentScoresForDifficulty(
 });
 
   return matching.map((s) => {
-    const total = asNumber(s.total_score) ?? asNumber(s.score);
+    const total = readScoreTotal(s);
     const accuracy = asNumber(s.accuracy);
 
     if (total === null || accuracy === null) {
@@ -505,7 +562,7 @@ export async function fetchUserRecentScoresForDifficulty(
     const stats = (s.statistics ?? {}) as Record<string, unknown>;
     const misses =
       asNumber(stats.count_miss) ?? asNumber(stats.miss) ?? 0;
-    const id = asNumber(s.id);
+    const id = readScoreId(s);
 return {
   osuScoreId: id ?? 0,
   score: Math.round(total),
@@ -547,26 +604,28 @@ export async function fetchUserScoresForDifficulty(
   osuUserId: number,
   mode: 'osu' | 'mania' = 'osu'
 ): Promise<OsuScore[]> {
-  const res = await fetchOsuApi(
-    `${API_BASE}/beatmaps/${difficultyId}/scores/users/${osuUserId}?mode=${encodeURIComponent(mode)}`,
-    { headers: { Authorization: `Bearer ${await getAppToken()}`, Accept: 'application/json' } }
+  const params = new URLSearchParams({
+    ruleset: mode,
+    legacy_only: '0',
+  });
+  const res = await fetchWithAppToken(
+    `${API_BASE}/beatmaps/${difficultyId}/scores/users/${osuUserId}/all?${params.toString()}`,
+    { headers: { Accept: 'application/json' } }
   );
   if (res.status === 404) throw new ScoreNotFound('No score found on this difficulty');
-  if (!res.ok) throw new Error(`osu! GET /beatmaps/${difficultyId}/scores/users/${osuUserId} failed: ${res.status}`);
+  if (!res.ok) throw new Error(`osu! GET /beatmaps/${difficultyId}/scores/users/${osuUserId}/all failed: ${res.status}`);
   const body = await res.json() as unknown;
-  const scores = Array.isArray(body)
-    ? body
-    : body && typeof body === 'object' && Array.isArray((body as Record<string, unknown>).scores)
-      ? (body as Record<string, unknown>).scores as unknown[]
-      : [];
+  const scores = body && typeof body === 'object' && Array.isArray((body as Record<string, unknown>).scores)
+    ? (body as Record<string, unknown>).scores as unknown[]
+    : [];
   return scores.map((raw) => {
     const s = asRecord(raw);
-    const total = asNumber(s.total_score) ?? asNumber(s.score);
+    const total = readScoreTotal(s);
     const accuracy = asNumber(s.accuracy);
     if (total === null || accuracy === null) throw new Error('osu! returned a score with no usable total or accuracy');
     const stats = asRecord(s.statistics);
     return {
-      osuScoreId: asNumber(s.id) ?? 0,
+      osuScoreId: readScoreId(s) ?? 0,
       score: Math.round(total),
       accuracy: Math.round(accuracy * 10_000) / 100,
       misses: Math.round(asNumber(stats.count_miss) ?? asNumber(stats.miss) ?? 0),
@@ -578,7 +637,7 @@ export async function fetchUserScoresForDifficulty(
       endedAt: typeof s.ended_at === 'string' ? s.ended_at : typeof s.created_at === 'string' ? s.created_at : null,
       osuUserId,
       beatmapId: difficultyId,
-      ruleset: typeof s.ruleset_id === 'string' ? s.ruleset_id : mode,
+      ruleset: s.ruleset_id === 0 || s.ruleset_id === '0' ? 'osu' : typeof s.ruleset_id === 'string' ? s.ruleset_id : mode,
     };
   }).filter((score) => score.passed);
 }
@@ -632,27 +691,32 @@ export async function fetchScoreById(scoreId: number): Promise<OsuScore & {
   artist: string;
   difficultyName: string;
 }> {
-  const res = await fetchOsuApi(API_BASE + '/scores/' + scoreId, {
-    headers: {
-      Authorization: 'Bearer ' + await getAppToken(),
-      Accept: 'application/json',
-      'x-api-version': '20240529',
-    },
-  });
+  const headers = {
+    Accept: 'application/json',
+    'x-api-version': '20240529',
+  };
+  // Modern/lazer score ids are resolved through the ruleset-scoped endpoint.
+  // The older generic route still covers historical ids, so retain it as a
+  // compatibility fallback rather than making callers know which id era they have.
+  let res = await fetchWithAppToken(API_BASE + '/scores/osu/' + scoreId, { headers });
+  if (res.status === 404) {
+    await res.body?.cancel().catch(() => undefined);
+    res = await fetchWithAppToken(API_BASE + '/scores/' + scoreId, { headers });
+  }
 
   if (res.status === 404) throw new ScoreNotFound('No such osu! score');
-  if (!res.ok) throw new Error('osu! GET /scores/' + scoreId + ' failed: ' + res.status);
+  if (!res.ok) throw new Error('osu! score lookup ' + scoreId + ' failed: ' + res.status);
 
   const raw = await res.json() as Record<string, unknown>;
   const user = asRecord(raw.user);
   const beatmap = asRecord(raw.beatmap);
   const beatmapset = asRecord(raw.beatmapset);
   const statistics = asRecord(raw.statistics);
-  const score = asNumber(raw.total_score) ?? asNumber(raw.score);
+  const score = readScoreTotal(raw);
   const accuracy = asNumber(raw.accuracy);
   const userId = asNumber(user.id) ?? asNumber(raw.user_id);
   const beatmapId = asNumber(raw.beatmap_id) ?? asNumber(beatmap.id);
-  const id = asNumber(raw.id);
+  const id = readScoreId(raw);
 
   if (score === null || accuracy === null || userId === null || beatmapId === null || id === null) {
     throw new Error('osu! score returned an unexpected shape');
@@ -696,7 +760,7 @@ function readMods(raw: unknown): string {
       }
       return '';
     })
-    .filter((acronym) => acronym !== '');
+    .filter((acronym) => acronym !== '' && acronym.toUpperCase() !== 'CL');
   return acronyms.length === 0 ? 'NM' : acronyms.join('');
 }
 
@@ -952,9 +1016,7 @@ export async function searchBeatmapsets(
   const query = buildSearchQuery(filters);
   if (query !== '') params.set('q', query);
 
-  const res = await fetch(`${API_BASE}/beatmapsets/search?${params.toString()}`, {
-    headers: { Authorization: `Bearer ${await getAppToken()}`, Accept: 'application/json' },
-  });
+  const res = await fetchWithAppToken(`${API_BASE}/beatmapsets/search?${params.toString()}`);
 
   if (!res.ok) throw new Error(`osu! GET /beatmapsets/search failed: ${res.status}`);
 
@@ -1109,9 +1171,7 @@ export async function fetchUserFavourites(osuUserId: number): Promise<OsuBeatmap
       offset: String(page * FAVOURITES_PAGE),
     });
     const url = `${API_BASE}/users/${osuUserId}/beatmapsets/favourite?${params.toString()}`;
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${await getAppToken()}`, Accept: 'application/json' },
-    });
+    const res = await fetchWithAppToken(url);
 
     if (res.status === 404) throw new BeatmapNotFound('osu! has no such user');
     if (!res.ok) throw new Error(`osu! GET favourite beatmapsets failed: ${res.status}`);

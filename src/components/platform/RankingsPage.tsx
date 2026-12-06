@@ -9,6 +9,7 @@ import { AuthUser } from './NavHeader';
 import { PlayerRankingDetail } from './player/PlayerRankingDetail';
 import { PlayerAvatar } from './player/PlayerAvatar';
 import { pageNumbers, showingRange, totalPages } from '../../lib/rankings';
+import type { ApiWinterStanding } from '../../api/types';
 
 // ── DZ PERFORMANCE RANKINGS ───────────────────────────────────────────────────
 //
@@ -192,6 +193,10 @@ function Pagination({
 }
 
 export function RankingsPage({ user, onNavigateToPlayer }: RankingsPageProps) {
+  const [boardMode, setBoardMode] = useState<'dzpp' | 'winter'>('dzpp');
+  const [winterBoard, setWinterBoard] = useState<{ edition: { name: string; status: string; standingsFinal: boolean } | null; standings: ApiWinterStanding[] } | null>(null);
+  const [winterLoading, setWinterLoading] = useState(false);
+  const [winterFailed, setWinterFailed] = useState(false);
   /** 'all-time' is the default. 'yearly' scopes to a calendar year. 'seasonal' to the current 3-round season. */
   const [scope, setScope] = useState<Scope>('all-time');
   /** Null is all-time, which is the default view. A number is that calendar season. */
@@ -205,6 +210,19 @@ export function RankingsPage({ user, onNavigateToPlayer }: RankingsPageProps) {
   const [reload, setReload] = useState(0);
   /** A refetch is in flight over a board already on screen. Distinct from the first load. */
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (boardMode !== 'winter') return;
+    let live = true;
+    setWinterLoading(true);
+    setWinterFailed(false);
+    void api.winter.rankings().then((result) => {
+      if (!live) return;
+      setWinterBoard(result.ok ? result.data : null);
+      setWinterFailed(!result.ok);
+    }).finally(() => { if (live) setWinterLoading(false); });
+    return () => { live = false; };
+  }, [boardMode, reload]);
 
   // Read here rather than in App's refresh, following ArchivePage: no other surface wants this
   // data, and it only changes when a round is finalized. client.ts collapses a failed read and
@@ -262,6 +280,17 @@ const scopeLabel =
   // than guessing one.
   const me = user ? entries.find((entry) => entry.userId === user.id) ?? null : null;
 
+  if (boardMode === 'winter') {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-8 pb-16 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[.25em] text-cyan-200/70">osu!DZ rankings</p><h1 className="mt-1 text-2xl font-black text-white">Winter Leaderboard</h1><p className="mt-1 text-xs text-slate-500">Wins, then second-place finishes, then third-place finishes.</p></div><div className="flex rounded-xl border border-slate-800 bg-slate-950 p-1"><button onClick={() => setBoardMode('dzpp')} className="rounded-lg px-3 py-2 text-xs font-bold text-slate-400 hover:text-white">DZPP</button><button className="rounded-lg bg-cyan-200 px-3 py-2 text-xs font-black text-slate-950">Winter</button></div></div>
+        {winterLoading && <div className="py-16 text-center text-sm text-slate-500">Loading Winter leaderboard…</div>}
+        {winterFailed && <div className="rounded-xl border border-rose-300/20 p-5 text-sm text-rose-200">Could not load Winter standings. <button onClick={() => setReload((value) => value + 1)} className="underline">Retry</button></div>}
+        {!winterLoading && !winterFailed && winterBoard && <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/50"><div className="border-b border-slate-800 p-4"><p className="text-sm font-bold text-white">{winterBoard.edition?.name ?? 'No Winter edition'}</p><p className="mt-1 text-[10px] text-slate-500">{winterBoard.edition?.status === 'completed' && winterBoard.edition.standingsFinal ? 'Final standings' : 'Provisional standings — positions may change until winner resolution is complete.'}</p></div><div className="grid grid-cols-[42px_minmax(0,1fr)_70px_70px_70px] gap-2 border-b border-slate-800 px-4 py-3 text-[9px] font-black uppercase tracking-wider text-slate-500"><span>#</span><span>Player</span><span className="text-right">Wins</span><span className="text-right">2nd</span><span className="text-right">3rd</span></div>{winterBoard.standings.map((entry,index) => <button key={entry.userId} onClick={() => onNavigateToPlayer?.(entry.username)} className="grid w-full grid-cols-[42px_minmax(0,1fr)_70px_70px_70px] gap-2 border-b border-slate-900 px-4 py-3 text-left text-xs transition hover:bg-slate-800/30"><span className="font-mono text-slate-500">{index+1}</span><span className="truncate font-semibold text-slate-200">{entry.username}</span><span className="text-right font-mono text-amber-200">{entry.wins}</span><span className="text-right font-mono text-slate-300">{entry.seconds}</span><span className="text-right font-mono text-amber-700">{entry.thirds}</span></button>)}{winterBoard.standings.length===0 && <p className="p-8 text-center text-xs text-slate-500">No eligible scores have been recorded yet.</p>}</section>}
+      </div>
+    );
+  }
+
   function goToPage(next: number) {
     setPage(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -315,6 +344,8 @@ const scopeLabel =
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 pb-16">
+
+      <div className="mb-5 flex justify-end"><div className="flex rounded-xl border border-slate-800 bg-slate-950 p-1"><button className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-black text-slate-950">DZPP</button><button onClick={() => setBoardMode('winter')} className="rounded-lg px-3 py-2 text-xs font-bold text-slate-400 hover:text-white">Winter</button></div></div>
 
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-6 gap-4">

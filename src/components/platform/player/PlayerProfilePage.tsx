@@ -22,9 +22,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Crown,
   ExternalLink,
-  Package,
+  Crown,
   RefreshCw,
   Trophy,
   Upload,
@@ -39,14 +38,10 @@ import {
   api,
   type ApiChallengeBeatmap,
   type ApiChallengeCollectionItem,
-  type ApiPlayerShopItem,
 } from '../../../api/client';
 import type { ApiPlayerDzppRound, ApiPlayerProfile } from '../../../types/player';
 import { averagePlacement, monthLabel } from '../../../lib/rankings';
-import type { ShopProfile } from '../shop/shop.types';
 import { PlayerAvatar } from './PlayerAvatar';
-import type { ApiGuildProfile } from '../../../api/guild';
-import { TitleRenderer } from '../TitleRenderer';
 import { PlayerCareerProgression } from './PlayerCareerProgression';
 import {
   ChallengeCollection,
@@ -56,7 +51,6 @@ import {
   History,
   LoadingState,
   SectionHeader,
-  ShopCollection,
   TopPlays,
   type WonChallengeMap,
 } from './PlayerProfileSections';
@@ -71,14 +65,13 @@ function challengeBadgeKey(win: { roundId: number; submissionId: number }): stri
 }
 
 function ProfileHeader({
-  profile, shopProfile, challengeBadges, canEditBanner, onBannerSelected,
+  profile, challengeBadges, canEditBanner, onBannerSelected,
   bannerUploading, bannerError, bannerFile, bannerPreviewUrl,
   onBannerUpload, onCancelBanner, selectedBadgeKeys, onToggleBadge,
   activePreviewBadgeKey, previewPlaying, previewVolume, onTogglePreview,
   onStopPreview, onClosePreview, onPreviewVolumeChange,
 }: {
   profile: ApiPlayerProfile;
-  shopProfile: ShopProfile | null;
   challengeBadges: WonChallengeMap[];
   canEditBanner: boolean;
   onBannerSelected: (file: File) => void;
@@ -98,14 +91,6 @@ function ProfileHeader({
   onClosePreview: () => void;
   onPreviewVolumeChange: (value: number) => void;
 }) {
-  const equipped = new Map(
-    shopProfile?.equipped.map((item) => [item.profileSlot, item]) ?? [],
-  );
-  const title = equipped.get('title');
-  const badge = equipped.get('badge');
-  const frame = equipped.get('frame');
-  const decoration = equipped.get('username_decoration');
-
   const bannerBadges = challengeBadges.filter((win) => !selectedBadgeKeys.has(challengeBadgeKey(win)));
 
 
@@ -165,9 +150,6 @@ return (
         username={profile.username}
         avatarUrl={profile.avatarUrl}
         size={156}
-        frame={frame}
-        frameXOffset={1}
-        frameYOffset={2}
       />
 
       <div className="pointer-events-none absolute inset-0 z-20 rounded-full border-2 border-[#e6c27a]/85" />
@@ -179,38 +161,10 @@ return (
               <h1 className="truncate text-3xl font-black tracking-tight text-white sm:text-[42px] sm:leading-none">
                 {profile.username}
               </h1>
-              {title && <Crown className="h-5 w-5 text-[#f0c86b]" />}
             </div>
-
-            {title && (
-              <TitleRenderer
-                title={title}
-                size="md"
-                className="mt-1 max-w-[320px]"
-              />
-            )}
 
               {/* POSITION — PROFILE BADGES: mt-2 controls the vertical gap below the username. */}
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {decoration?.artwork && (
-                <img
-                  src={decoration.artwork.url}
-                  alt={decoration.artwork.altText}
-                  className="h-7 w-16 rounded-sm border border-slate-700 object-cover"
-                />
-              )}
-
-              {badge?.artwork && (
-                <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#d9b86b]/30 bg-[#101426]/75 px-2 py-1 text-[9px] font-bold text-amber-200">
-                  <img
-                    src={badge.artwork.url}
-                    alt={badge.artwork.altText}
-                    className="h-5 w-5 rounded-sm object-cover"
-                  />
-                  {badge.name}
-                </span>
-              )}
-
               <a
                 href={`https://osu.ppy.sh/users/${profile.osuId}`}
                 target="_blank"
@@ -423,9 +377,7 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
   const [profileState, setProfileState] = useState<'loading' | 'ready' | 'not_found' | 'error'>('loading');
   const [rounds, setRounds] = useState<ApiPlayerDzppRound[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
-  const [shopProfile, setShopProfile] = useState<ShopProfile | null>(null);
-  const [ownedItems, setOwnedItems] = useState<ApiPlayerShopItem[]>([]);
-  const [ownedFailed, setOwnedFailed] = useState(false);
+  const [collectionFailed, setCollectionFailed] = useState(false);
   const [challengeWins, setChallengeWins] = useState<WonChallengeMap[]>([]);
   const [challengeLoading, setChallengeLoading] = useState(false);
   const [ownedChallengeMaps, setOwnedChallengeMaps] = useState<ApiChallengeCollectionItem[]>([]);
@@ -435,7 +387,6 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
   const [giftBusy, setGiftBusy] = useState(false);
   const [giftError, setGiftError] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
-  const [guildProfile, setGuildProfile] = useState<ApiGuildProfile | null>(null);
   const [bannerUploading, setBannerUploading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
@@ -461,12 +412,10 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
     setProfileState('loading');
     setRounds(null);
     setHistoryFailed(false);
-    setShopProfile(null);
-    setOwnedItems([]);
-    setOwnedFailed(false);
     setChallengeWins([]);
     setChallengeLoading(false);
     setOwnedChallengeMaps([]);
+    setCollectionFailed(false);
     setCollectionLoading(false);
     setGiftTarget(null);
     setGiftUsername('');
@@ -474,7 +423,6 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
     setSelectedBadgeKeys([]);
     setActivePreviewBadgeKey(null);
     setPreviewPlaying(false);
-    setGuildProfile(null);
 
     void api.players.profile(username).then((result) => {
       if (!live) return;
@@ -484,13 +432,6 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
       }
       setProfile(result.data);
       setProfileState('ready');
-    });
-
-    void api.auth.me().then((result) => {
-      if (!live || !result.ok || !result.data || result.data.username.toLowerCase() !== username.toLowerCase()) return;
-      void api.guild.profile().then((guildResult) => {
-        if (live && guildResult.ok) setGuildProfile(guildResult.data);
-      });
     });
 
     return () => {
@@ -510,19 +451,10 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
       setHistoryFailed(!result.ok);
     });
 
-    void api.shop.publicProfile(profile.userId).then((result) => {
-      if (live && result.ok) setShopProfile(result.data);
-    });
-
-    void api.players.ownedItems(profile.userId).then((result) => {
-      if (!live) return;
-      setOwnedItems(result.ok ? result.data : []);
-      setOwnedFailed(!result.ok);
-    });
-
     void api.players.challengeCollection(profile.userId).then((result) => {
       if (!live) return;
       setOwnedChallengeMaps(result.ok ? result.data : []);
+      setCollectionFailed(!result.ok);
       setCollectionLoading(false);
     });
     setCollectionLoading(true);
@@ -683,11 +615,6 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
       live = false;
     };
   }, [winningMaps]);
-
-  const equippedIds = useMemo(
-    () => new Map(shopProfile?.equipped.map((item) => [item.profileSlot, item.itemId]) ?? []),
-    [shopProfile],
-  );
 
   const displayedChallengeWins = challengeWins.length > 0 ? challengeWins : winningMaps;
 
@@ -855,7 +782,6 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
         <div className="min-w-0">
           <ProfileHeader
             profile={profile}
-            shopProfile={shopProfile}
             challengeBadges={displayedChallengeWins}
             canEditBanner={canEditBanner}
             onBannerSelected={handleBannerSelected}
@@ -876,28 +802,6 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
             onPreviewVolumeChange={handlePreviewVolumeChange}
           />
 
-          {guildProfile && (
-            <section className="mb-4 border border-amber-300/15 bg-[#0d1220] p-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <img src={guildProfile.badgeAsset} alt={guildProfile.profile.guild_rank + " Guild badge"} className="h-12 w-12 object-contain" onError={(event) => { const image = event.currentTarget; if (!image.src.endsWith(".png")) image.src = guildProfile.badgeAsset.replace(/\.svg$/i, ".png"); }} />
-                <div>
-                  <div className="text-[8px] font-black uppercase tracking-[.24em] text-amber-200/45">Adventurer Guild</div>
-                  <div className="font-serif text-xl font-black text-amber-100">{guildProfile.profile.guild_rank}</div>
-                </div>
-                <div className="ml-auto text-right">
-                  <div className="text-[8px] font-black uppercase tracking-wider text-slate-600">Guild EXP</div>
-                  <div className="font-mono text-sm font-black text-amber-200">{guildProfile.profile.guild_exp.toLocaleString()}</div>
-                </div>
-              </div>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-900">
-                <div className="h-full bg-amber-300" style={{ width: (guildProfile.progressPercent ?? 0) + '%' }} />
-              </div>
-              <div className="mt-1 flex justify-between text-[8px] font-black uppercase tracking-wider text-slate-600">
-                <span>{guildProfile.profile.successful_hunts} Hunts taken down</span>
-                <span>{guildProfile.nextRank ? 'Next: ' + guildProfile.nextRank : 'Guild progression rules pending'}</span>
-              </div>
-            </section>
-          )}
 
           <div className="mb-4 flex gap-3 overflow-x-auto xl:hidden">
             {selectedBadges.map((win) => {
@@ -937,6 +841,7 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
                 <section className="min-w-0 overflow-hidden rounded-md border border-[#292d45] bg-[#0d1220]">
                   <SectionHeader title="Collection" count={`${ownedChallengeMaps.length} owned`} />
                   <div className="bg-[#0a0f1a] p-3 sm:p-4">
+                    {collectionFailed && <p role="alert" className="mb-3 text-xs text-rose-400">Challenge collection could not be loaded.</p>}
                     <ChallengeCollection
                       wins={ownedChallengeMaps}
                       loading={collectionLoading}
@@ -947,11 +852,6 @@ export default function PlayerProfilePage({ username, onBack }: PlayerProfilePag
                 </section>
               </div>
 
-              <ShopCollection ownedItems={ownedItems} equippedIds={equippedIds} />
-
-              {ownedFailed && (
-                <p className="mt-2 text-[9px] font-mono text-rose-400/70">Shop collection could not be loaded.</p>
-              )}
             </>
           )}
 

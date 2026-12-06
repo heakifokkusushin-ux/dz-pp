@@ -102,7 +102,9 @@ console.log('--- public reads answer 200, because reading is for everybody ---')
 
   // B8. Public because a discussion nobody can read until they log in is not a discussion.
   // 200 with an array is also the proof migration 012 is applied — before it, a 503.
-  const comments = await call(`/comments?roundId=${open?.id ?? 1}`);
+  // Between rounds there is no valid current roundId to query. The default
+  // comments route is the supported empty-discussion path in that state.
+  const comments = await call(open?.id ? `/comments?roundId=${open.id}` : '/comments');
   ok(
     'GET /comments?roundId= returns an array, so the comments table is live',
     comments.status === 200 && Array.isArray(comments.body),
@@ -131,7 +133,10 @@ console.log('\n--- the JSON error contract holds when a request is malformed ---
   // No selector is not an error: it means "the discussion on the open round", and an empty
   // array when no round is open. Checked against the explicit form so the default cannot drift.
   const noSelector = await call('/comments');
-  const explicit = await call(`/comments?roundId=${(await call('/rounds/current')).body?.id ?? 0}`);
+  const currentRound = (await call('/rounds/current')).body;
+  const explicit = currentRound?.id
+    ? await call(`/comments?roundId=${currentRound.id}`)
+    : { status: 200, body: [] };
   ok(
     'GET /comments with no selector defaults to the open round',
     noSelector.status === 200 &&
@@ -311,8 +316,8 @@ console.log('--- the DZ Performance Rankings are public, and Algeria-only ---');
 
   // A year the community has not run is an empty table, not an error: the selector only
   // offers years that hold points, but a hand-typed URL must still answer.
-  const empty = await call('/rankings?year=1999');
-  ok('GET /rankings for a year with no rounds answers 200 and an empty table',
+  const empty = await call('/rankings?scope=yearly&year=2099');
+  ok('GET /rankings yearly for a year with no rounds answers 200 and an empty table',
     empty.status === 200 && Array.isArray(empty.body?.entries) && empty.body.entries.length === 0,
     `got ${empty.status}`);
 
@@ -323,11 +328,11 @@ console.log('--- the DZ Performance Rankings are public, and Algeria-only ---');
       far.body.total === page.total,
     `got ${far.status}, total ${far.body?.total} vs ${page.total}`);
 
-  ok('GET /rankings accepts a four-digit year', (await call('/rankings?year=2026')).status === 200);
+  ok('GET /rankings accepts a four-digit year with yearly scope', (await call('/rankings?scope=yearly&year=2026')).status === 200);
 
   for (const bad of ['abc', '20261', '26', '-2026', '2026.0']) {
-    const r = await call(`/rankings?year=${encodeURIComponent(bad)}`);
-    ok(`GET /rankings?year=${bad} is refused as 400`, refuses(r, 400), `got ${r.status}`);
+    const r = await call(`/rankings?scope=yearly&year=${encodeURIComponent(bad)}`);
+    ok(`GET /rankings?scope=yearly&year=${bad} is refused as 400`, refuses(r, 400), `got ${r.status}`);
   }
   for (const bad of ['abc', '0', '-1', '1.5']) {
     const r = await call(`/rankings?page=${encodeURIComponent(bad)}`);
@@ -346,7 +351,7 @@ console.log('--- the DZ Performance Rankings are public, and Algeria-only ---');
     `got ${unknown.status}`);
 
   ok('GET /rankings/:userId refuses a non-numeric id', refuses(await call('/rankings/abc'), 400));
-  ok('GET /rankings/:userId refuses a bad year', refuses(await call('/rankings/1?year=abc'), 400));
+  ok('GET /rankings/:userId refuses a bad year with yearly scope', refuses(await call('/rankings/1?scope=yearly&year=abc'), 400));
 
   // Every frozen round carries its whole derivation, so the page can explain a total.
   const rounds = Array.isArray(history.body) ? history.body : [];

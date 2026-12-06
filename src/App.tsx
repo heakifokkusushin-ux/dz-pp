@@ -1,24 +1,5 @@
-/**
- * App.tsx — additions for the player profile page.
- *
- * DIFF SUMMARY vs the original file (every other line is unchanged):
- *
- *  1. New import: PlayerProfilePage + parseProfileUrl + profileUrl
- *  2. New import: RankingsPage (already existed — shown here because the
- *     profile is closely related and RankingsPage will call navigateToPlayer)
- *  3. getPageFromPath() — handle /player/* before the existing switch
- *  4. getProfileUsernameFromPath() — new helper, local to this file
- *  5. State: profileUsername — tracks the username for the active profile
- *  6. navigate() — guard: never navigate to 'player' via this function;
- *     use navigateToPlayer() instead (existing signature unchanged)
- *  7. navigateToPlayer() — new callback, exported via prop to child pages
- *  8. popstate handler — also updates profileUsername when restoring state
- *  9. Initial-load effect — also sets profileUsername from the URL
- * 10. JSX — renders PlayerProfilePage when platformPage === 'player'
- */
-
+import { useCoreAppData } from './lib/useCoreAppData';
 import React, {
-  useCallback,
   useEffect,
   lazy,
   useMemo,
@@ -27,16 +8,14 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { NavHeader, AuthUser } from './components/platform/NavHeader';
-import { useCourier } from './components/platform/courier/useCourier';
-import { CourierDesk } from './components/platform/courier/CourierDesk';
-import { MessageSpell } from './components/platform/courier/MessageSpell';
-import { notificationPresentation, type GuildNotification } from './lib/guildNotifications';
+import { usePlatformNavigation } from './components/platform/usePlatformNavigation';
 import { audioPreview } from './lib/audioPreview';
+import {
+  isSafeReturnPath,
+  pageFromPath,
+  pageUsesCoreAppData,
+} from './lib/appNavigation';
 
-import { parseProfileUrl, profileUrl } from './lib/profileUrl';
-
-const LandingPage = lazy(() => import('./components/platform/LandingPage'));
-const ShopPage = lazy(() => import('./components/platform/shop/ShopPage'));
 const DashboardPage = lazy(() => import('./components/platform/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const VotePage = lazy(() => import('./components/platform/VotePage').then((m) => ({ default: m.VotePage })));
 const SearchPage = lazy(() => import('./components/platform/SearchPage').then((m) => ({ default: m.SearchPage }))); 
@@ -44,74 +23,16 @@ const AdminDashboard = lazy(() => import('./components/platform/admin/AdminDashb
 const PlatformSubmitPage = lazy(() => import('./components/platform/PlatformSubmitPage').then((m) => ({ default: m.PlatformSubmitPage })));
 const ArchivePage = lazy(() => import('./components/platform/ArchivePage').then((m) => ({ default: m.ArchivePage }))); 
 const RankingsPage = lazy(() => import('./components/platform/RankingsPage').then((m) => ({ default: m.RankingsPage })));
+const OsuWinterPage = lazy(() => import('./components/platform/winter/OsuWinterPage').then((m) => ({ default: m.OsuWinterPage })));
 const PlayerProfilePage = lazy(() => import('./components/platform/player/PlayerProfilePage'));
-const PlayerComparePage = lazy(() => import('./components/platform/player/PlayerComparePage').then((m) => ({ default: m.PlayerComparePage })));
-const DuelsPage = lazy(() => import('./components/platform/duels/DuelsPage').then((m) => ({ default: m.DuelsPage })));
-const GuildPage = lazy(() => import('./components/platform/guild/GuildPage').then((m) => ({ default: m.GuildPage })));
-const GuildEntrance = lazy(() => import('./components/platform/guild/GuildPage').then((m) => ({ default: m.GuildEntrance })));
-import { GuildWelcomeModal } from './components/platform/guild/GuildWelcomeModal';
-import { GuildDemoBar } from './components/platform/guild/GuildDemoBar';
-import { SorcererKingdomFullPreview } from './components/platform/guild/SorcererKingdomFullPreview';
 import {
   api,
-  ApiChallengeBeatmap,
-  ApiChallengeScore,
   ApiFavorite,
-  ApiSiteSettings,
-  ApiSubmission,
+  ApiChallengeScore,
   ApiUser,
 } from './api/client';
-import { CurrentRound, toCurrentRound } from './lib/round';
-import { favoriteToBeatmap, toBeatmap } from './lib/submission';
-import { Beatmap, Phase, PlatformPage } from './types';
-
-// ── Routing helpers ───────────────────────────────────────────────────────────
-
-/**
- * Maps window.location.pathname to the active PlatformPage.
- *
- * CHANGED: /player/* is detected before the switch so profiles can be
- * bookmarked and deep-linked. All other cases are identical to the original.
- */
-const getPageFromPath = (): PlatformPage => {
-  // ── NEW: detect /player/:username before the existing switch ─────────────
-  if (window.location.pathname.startsWith('/player/')) return 'player';
-  if (window.location.pathname === '/compare') return 'compare';
-  if (window.location.pathname === '/duels') return 'duels';
-  if (window.location.pathname === '/guild') return 'guild';
-  // ─────────────────────────────────────────────────────────────────────────
-
-  switch (window.location.pathname) {
-    case '/submit':
-      return 'submit';
-    case '/vote':
-      return 'vote';
-    case '/shop':
-      return 'shop';
-    case '/search':
-      return 'search';
-    case '/rankings':
-      return 'rankings';
-    case '/archive':
-      return 'archive';
-    case '/admin':
-      return 'admin';
-    case '/dashboard':
-      return 'dashboard';
-    case '/':
-    default:
-      return 'landing';
-  }
-};
-
-/**
- * Extracts the username from a /player/:username pathname.
- * Returns null for any other path, including a bare /player with no segment.
- *
- * Uses parseProfileUrl from PlayerProfilePage so the pattern is defined once.
- */
-const getProfileUsernameFromPath = (): string | null =>
-  parseProfileUrl(window.location.pathname);
+import { favoriteToBeatmap } from './lib/submission';
+import { Beatmap, Phase } from './types';
 
 const toAuthUser = (u: ApiUser): AuthUser => ({
   id: u.id,
@@ -127,40 +48,24 @@ const toAuthUser = (u: ApiUser): AuthUser => ({
 });
 
 export default function App() {
-  const [platformPage, setPlatformPage] = useState<PlatformPage>(getPageFromPath);
-
-  // ── NEW: tracks the username of the currently open player profile ─────────
-  const [profileUsername, setProfileUsername] = useState<string | null>(
-    getProfileUsernameFromPath,
-  );
-  // ─────────────────────────────────────────────────────────────────────────
-
-  const [submitDifficultyId, setSubmitDifficultyId] = useState<number | null>(null);
+  const {
+    platformPage,
+    setPlatformPage,
+    profileUsername,
+    submitDifficultyId,
+    navigate,
+    navigateToPlayer,
+    handleSubmitBeatmap,
+  } = usePlatformNavigation();
   const [platformUser, setPlatformUser] = useState<AuthUser | null>(null);
-  const courier = useCourier(platformUser);
-  const [courierSound, setCourierSound] = useState(() => localStorage.getItem('osudz:courier-sound') === 'on');
-  const [soundUnlocked, setSoundUnlocked] = useState(false);
-  useEffect(() => {
-    const unlock = () => setSoundUnlocked(true);
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
-    return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
-  }, []);
-  const [round, setRound] = useState<CurrentRound | null>(null);
+  const [authResolved, setAuthResolved] = useState(false);
+  const { round, apiError, setApiError, maps, mySubmissions, myVote, challengeBeatmaps,
+    selectedChallengeId, setSelectedChallengeId, favorites, setFavorites, settings, loaded,
+    setLoaded, refresh } = useCoreAppData(platformUser?.id ?? null);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
-  const [maps, setMaps] = useState<Beatmap[]>([]);
-  const [mySubmissions, setMySubmissions] = useState<ApiSubmission[]>([]);
-  const [myVote, setMyVote] = useState<number | null>(null);
   const [voteBusy, setVoteBusy] = useState<string | null>(null);
   const [voteError, setVoteError] = useState<string | null>(null);
-  const [challengeBeatmaps, setChallengeBeatmaps] = useState<ApiChallengeBeatmap[]>([]);
-  const [selectedChallengeId, setSelectedChallengeId] = useState<number | null>(null);
-  const [favorites, setFavorites] = useState<ApiFavorite[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [settings, setSettings] = useState<ApiSiteSettings | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [guildWelcomeOpen, setGuildWelcomeOpen] = useState(false);
 
   const audioState = useSyncExternalStore(
     audioPreview.subscribe,
@@ -169,7 +74,6 @@ export default function App() {
   );
 
   const phase: Phase = round?.phase ?? 'submission';
-  const isSorcererPreview = window.location.pathname === '/guild/sorcerer-preview';
 
   const favoritedIds = useMemo(
     () => new Set(favorites.map((f) => f.difficultyId)),
@@ -202,161 +106,40 @@ export default function App() {
     audioPreview.seek(id, progress);
   };
 
-  const refresh = useCallback(async () => {
-    const results = await Promise.all([
-      api.rounds.current(),
-      api.submissions.list(),
-      api.submissions.mine(),
-      api.votes.my(),
-      api.challenge.beatmaps(),
-      api.favorites.list(),
-      api.settings.get(),
-    ]);
-
-    const [current, submissions, mine, vote, beatmaps, favs, rules] = results;
-
-    const failed = results.find((result) => !result.ok);
-    if (failed && !failed.ok) {
-      setApiError(
-        failed.kind === 'network'
-          ? 'The API is unavailable. Check that the server is running and try again.'
-          : failed.error,
-      );
-    } else {
-      setApiError(null);
-    }
-
-    const votedId = vote.ok ? (vote.data?.submissionId ?? null) : null;
-    const newRound = current.ok ? toCurrentRound(current.data) : null;
-
-    setRound(newRound);
-    setMaps(
-      submissions.ok
-        ? submissions.data.map((s) => ({ ...toBeatmap(s), isVoted: s.id === votedId }))
-        : [],
-    );
-
-    const newBeatmaps = beatmaps.ok ? beatmaps.data : [];
-    setChallengeBeatmaps(newBeatmaps);
-
-    setSelectedChallengeId((prev) => {
-      if (newBeatmaps.length === 0) return null;
-      if (prev !== null && newBeatmaps.some((b) => b.submissionId === prev)) return prev;
-      return newBeatmaps[0].submissionId;
-    });
-
-    setFavorites(favs.ok ? favs.data : []);
-    setSettings(rules.ok ? rules.data : null);
-    setMySubmissions(mine.ok ? (mine.data ?? []) : []);
-    setMyVote(votedId);
-    setLoaded(true);
-  }, []);
 
   // Session restore on load — identical to original.
   useEffect(() => {
     api.auth.me().then(async (result) => {
-      if (result.ok && result.data) {
-        setPlatformUser(toAuthUser(result.data));
+      try {
+        if (result.ok && result.data) {
+          setPlatformUser(toAuthUser(result.data));
 
-        const guildProfile = await api.guild.profile();
-        if (
-          guildProfile.ok &&
-          !guildProfile.data.profile.onboarding_completed &&
-          getPageFromPath() !== 'guild'
-        ) {
-          setGuildWelcomeOpen(true);
+          const returnPath = sessionStorage.getItem('osudz:return-after-login');
+          if (isSafeReturnPath(returnPath)) {
+            sessionStorage.removeItem('osudz:return-after-login');
+            window.history.replaceState({}, '', returnPath);
+            setPlatformPage(pageFromPath(window.location.pathname));
+          }
         }
-
-        const returnPath = sessionStorage.getItem('osudz:return-after-login');
-        if (returnPath && returnPath.startsWith('/') && !returnPath.startsWith('//')) {
-          sessionStorage.removeItem('osudz:return-after-login');
-          window.history.replaceState({}, '', returnPath);
-          setPlatformPage(getPageFromPath());
-        }
+      } catch {
+        // A failed optional profile read must not prevent the platform shell from loading.
+      } finally {
+        setAuthResolved(true);
       }
     });
-
-    void refresh();
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('auth') === 'failed') {
       setAuthError(params.get('reason') ?? 'unknown');
       window.history.replaceState({}, '', window.location.pathname);
     }
-  }, [refresh]);
+  }, []);
 
-  // ── popstate — CHANGED: also sync profileUsername on back/forward ─────────
   useEffect(() => {
-    const handlePopState = () => {
-      setPlatformPage(getPageFromPath());
-      // Sync the username whenever the browser navigates back/forward into
-      // or out of a /player/:username URL.
-      setProfileUsername(getProfileUsernameFromPath());
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-  // ─────────────────────────────────────────────────────────────────────────
-
-  /**
-   * Navigate to a named page (unchanged signature).
-   *
-   * Player profiles must NOT be opened via navigate('player') — use
-   * navigateToPlayer(username) instead. If 'player' is somehow passed, this
-   * function returns early to prevent the URL going to a bare /player path
-   * with no username.
-   */
-  const navigate = useCallback(
-    (page: PlatformPage) => {
-      // ── NEW guard ─────────────────────────────────────────────────────────
-      if (page === 'player') return; // use navigateToPlayer(username)
-      // ─────────────────────────────────────────────────────────────────────
-
-      const path =
-        page === 'landing' ? '/' : page === 'dashboard' ? '/dashboard' : `/${page}`;
-
-      if (window.location.pathname !== path) {
-        window.history.pushState({}, '', path);
-      }
-
-      setPlatformPage(page);
-
-      if (page !== 'submit') {
-        setSubmitDifficultyId(null);
-      }
-    },
-    [],
-  );
-
-  // ── NEW: navigate to a player profile ────────────────────────────────────
-  /**
-   * Opens the dedicated player profile page for username.
-   *
-   * Pushes /player/:username to the history stack so the browser back button
-   * returns to wherever the user was. The popstate handler in this component
-   * restores platformPage and profileUsername on back/forward.
-   *
-   * Pass this callback as onNavigateToPlayer to any child that has a
-   * clickable username (e.g. RankingsPage).
-   */
-  const navigateToPlayer = useCallback((username: string) => {
-    const path = profileUrl(username);
-    if (window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
+    if (authResolved && !loaded && pageUsesCoreAppData(platformPage)) {
+      void refresh();
     }
-    setProfileUsername(username);
-    setPlatformPage('player');
-  }, []);
-  // ─────────────────────────────────────────────────────────────────────────
-
-  const handleSubmitBeatmap = useCallback(
-    (map: Beatmap) => {
-      setSubmitDifficultyId(map.difficultyId ?? null);
-      navigate('submit');
-    },
-    [navigate],
-  );
+  }, [authResolved, loaded, platformPage, refresh]);
 
   const handleLogin = () => {
     window.location.href = api.auth.loginUrl();
@@ -365,8 +148,10 @@ export default function App() {
   const handleLogout = async () => {
     await api.auth.logout();
     setPlatformUser(null);
-    setPlatformPage((page) => (page === 'admin' ? 'dashboard' : page));
-    void refresh();
+    const nextPage = platformPage === 'admin' ? 'dashboard' : platformPage;
+    setPlatformPage(nextPage);
+    if (pageUsesCoreAppData(nextPage)) void refresh(false);
+    else setLoaded(false);
   };
 
   const handleLogoutEverywhere = async () => {
@@ -376,7 +161,8 @@ export default function App() {
       return;
     }
     setActionError(null);
-    void refresh();
+    if (pageUsesCoreAppData(platformPage)) void refresh();
+    else setLoaded(false);
   };
 
   const handleVote = async (id: string) => {
@@ -449,25 +235,12 @@ export default function App() {
     });
   };
 
-  const openCourierMessage = (item: GuildNotification) => {
-    const presentation = notificationPresentation(item);
-    if (typeof item.payload.huntId === 'string') sessionStorage.setItem('osudz:guild-open-hunt', item.payload.huntId);
-    else sessionStorage.setItem('osudz:guild-open-desk', item.kind === 'HUNT_BOUNTY_WON' ? 'quests' : presentation.seal === 'gold' ? 'bank' : presentation.seal === 'blue' ? 'war' : presentation.seal === 'silver' ? 'party' : '');
-    if (presentation.delivery !== 'summons') void courier.read(item.id);
-    navigate('guild');
-    window.dispatchEvent(new Event('osudz:courier-open'));
-  };
-
   const handleImportFavorites = async (): Promise<string | null> => {
     const result = await api.favorites.import();
     if (!result.ok) return result.error;
     setFavorites(result.data.favorites);
     return null;
   };
-
-  if (isSorcererPreview) {
-    return <SorcererKingdomFullPreview />;
-  }
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -479,9 +252,7 @@ export default function App() {
         style={{ backgroundImage: "url('/bg1.jpg')" }}
       />
       <div className="relative z-10">
-      <GuildDemoBar />
       <NavHeader
-        courierSlot={platformUser ? <CourierDesk notifications={courier.notifications} error={courier.error} read={courier.read} onAction={openCourierMessage} sound={courierSound} onSound={() => { setSoundUnlocked(true); setCourierSound(!courierSound); localStorage.setItem('osudz:courier-sound', courierSound ? 'off' : 'on'); }} /> : undefined}
         page={platformPage}
         phase={phase}
         round={round}
@@ -606,7 +377,6 @@ export default function App() {
             onImportFavorites={handleImportFavorites}
           />
         )}
-        {platformPage === 'landing' && <LandingPage />}
         {platformPage === 'admin' && (
           <AdminDashboard
             round={round}
@@ -615,7 +385,6 @@ export default function App() {
             onLogin={handleLogin}
           />
         )}
-        {platformPage === 'shop' && <ShopPage />}
         {platformPage === 'rankings' && (
           <RankingsPage
             user={platformUser}
@@ -623,15 +392,8 @@ export default function App() {
             onNavigateToPlayer={navigateToPlayer}
           />
         )}
+        {platformPage === 'winter' && <OsuWinterPage user={platformUser} onLogin={handleLogin} />}
         {platformPage === 'archive' && <ArchivePage />}
-        {platformPage === 'compare' && <PlayerComparePage />}
-        {platformPage === 'duels' && <DuelsPage user={platformUser} onLogin={handleLogin} onNavigateToPlayer={navigateToPlayer} />}
-        {platformPage === 'guild' && platformUser && (
-          <GuildPage userId={platformUser.id} osuId={platformUser.osuId} username={platformUser.username} isAdmin={platformUser.isAdmin} />
-        )}
-        {platformPage === 'guild' && !platformUser && (
-          <GuildEntrance onLogin={handleLogin} />
-        )}
 
         {/* ── NEW: player profile page ─────────────────────────────────────── */}
         {platformPage === 'player' && profileUsername !== null && (
@@ -651,13 +413,6 @@ export default function App() {
         {/* ──────────────────────────────────────────────────────────────────── */}
         </Suspense>
       </main>
-      {guildWelcomeOpen && platformUser && platformPage !== 'guild' && (
-        <GuildWelcomeModal
-          onClose={() => setGuildWelcomeOpen(false)}
-          onOpenGuild={() => navigate('guild')}
-        />
-      )}
-      {platformUser && <MessageSpell message={courier.queue[0]} dismiss={courier.dismiss} onAction={openCourierMessage} sound={courierSound && soundUnlocked} />}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { databaseConfig } from '../databaseConfig.js';
 // DZPP invariant audit — Phase 8 of the DZPP roadmap.
 //
 // READ-ONLY BY CONSTRUCTION. Every statement here is a SELECT; the script holds no transaction,
@@ -32,7 +33,7 @@ import { orderFor } from '../repos/challengeScores.js';
 const target = resolveTarget();
 printTarget(target);
 
-const pool = new pg.Pool({ connectionString: target.url, connectionTimeoutMillis: 5000 });
+const pool = new pg.Pool({ ...databaseConfig(target.url), connectionTimeoutMillis: 5000 });
 
 let pass = 0;
 let fail = 0;

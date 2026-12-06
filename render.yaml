@@ -3,12 +3,25 @@ services:
     name: osudz-web
     runtime: node
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --dir server install --frozen-lockfile && pnpm build && pnpm --dir server build
-    startCommand: pnpm --dir server start
+    # Keep schema startup-compatible even on Render plans that do not support the paid
+    # pre-deploy command. The runner is checksum-guarded and idempotent, so an up-to-date
+    # database is a fast no-op while a pending migration is applied before HTTP starts.
+    startCommand: cd server && node dist/scripts/migrate.js && node dist/index.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: VITE_ENABLE_GUILD_FEATURES
+        value: "false"
+      - key: VITE_ENABLE_SHOP_FEATURES
+        value: "false"
+      - key: ENABLE_GUILD_FEATURES
+        value: "false"
+      - key: ENABLE_SHOP_FEATURES
+        value: "false"
       - key: DATABASE_URL
+        sync: false
+      - key: EXPECTED_DB
         sync: false
       - key: SESSION_SECRET
         sync: false

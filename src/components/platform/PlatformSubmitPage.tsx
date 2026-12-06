@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Beatmap, PlatformPage } from '../../types';
 import { ApiSiteSettings, api, ApiBeatmapPreview, ApiSubmission } from '../../api/client';
 import { CurrentRound, pageAccess, roundLabel } from '../../lib/round';
@@ -170,20 +170,30 @@ function UrlTab({
   const [preview, setPreview] = useState<ApiBeatmapPreview | null>(null);
   const [mod, setMod] = useState<string | null>(null);
   const [challengeType, setChallengeType] = useState<string | null>(null);
+  const lookupVersion = useRef(0);
+  const loadedUrl = useRef<string | null>(null);
+
+  useEffect(() => () => { lookupVersion.current++; }, []);
 
   const handleLoad = async () => {
-    if (!url.trim()) return;
+    const lookupUrl = url.trim();
+    if (!lookupUrl) return;
+    const version = ++lookupVersion.current;
     setLoading(true);
     setError(null);
     setPreview(null);
-    const result = await api.submissions.lookup(url);
-    if (result.ok) setPreview(result.data);
-    else setError(result.error);
+    loadedUrl.current = null;
+    const result = await api.submissions.lookup(lookupUrl);
+    if (version !== lookupVersion.current) return;
+    if (result.ok) {
+      loadedUrl.current = lookupUrl;
+      setPreview(result.data);
+    } else setError(result.error);
     setLoading(false);
   };
 
   const handleSubmit = async () => {
-    if (!preview || !mod || !challengeType) return;
+    if (!preview || !mod || !challengeType || loadedUrl.current !== url.trim()) return;
     setSubmitting(true);
     setError(null);
     const result = await api.submissions.submit({
@@ -195,6 +205,7 @@ function UrlTab({
     if (result.ok) {
       // Reset the form so the submitted beatmap doesn't linger on screen
       setUrl('');
+      loadedUrl.current = null;
       setPreview(null);
       setMod(null);
       setChallengeType(null);
@@ -225,7 +236,7 @@ function UrlTab({
             <input
               type="text"
               value={url}
-              onChange={(e) => { setUrl(e.target.value); setPreview(null); }}
+              onChange={(e) => { lookupVersion.current++; loadedUrl.current = null; setLoading(false); setError(null); setUrl(e.target.value); setPreview(null); }}
               onKeyDown={(e) => { if (e.key === 'Enter') void handleLoad(); }}
               placeholder="https://osu.ppy.sh/beatmapsets/41823#osu/131891"
               className="w-full bg-[#0d1526] border border-slate-800 focus:border-amber-400/50 rounded-xl pl-10 pr-4 py-3 text-sm text-slate-100 placeholder-slate-600 focus:outline-none transition-colors"
@@ -274,7 +285,7 @@ function UrlTab({
           <button
             type="button"
             onClick={() => { void handleSubmit(); }}
-            disabled={!mod || !challengeType || submitting}
+            disabled={!mod || !challengeType || submitting || loadedUrl.current !== url.trim()}
             className="flex items-center gap-2 px-6 py-3 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm rounded-xl transition-all"
           >
             <Upload className="w-4 h-4" />

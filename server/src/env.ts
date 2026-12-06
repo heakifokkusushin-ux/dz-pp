@@ -4,6 +4,7 @@
 // blank .env fails loudly instead of quietly signing sessions with undefined.
 
 import 'dotenv/config';
+import { isStrongSessionSecret } from './sessionSecretPolicy.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -15,6 +16,11 @@ function required(name: string): string {
 }
 
 const isProduction = process.env.NODE_ENV === 'production';
+const sessionSecret = required('SESSION_SECRET');
+if (isProduction && !isStrongSessionSecret(sessionSecret)) {
+  console.error('FATAL  SESSION_SECRET must be at least 32 bytes of cryptographically random secret material in production.');
+  process.exit(1);
+}
 
 /**
  * Required once NODE_ENV says production, defaulted to a localhost value before that.
@@ -40,7 +46,7 @@ const publicBaseUrl = requiredInProduction('PUBLIC_BASE_URL', 'http://localhost:
 const databaseUrl = requiredInProduction('DATABASE_URL', 'postgresql://localhost:5432/osudz_platform');
 
 export const env = {
-  sessionSecret: required('SESSION_SECRET'),
+  sessionSecret,
   osuClientId: required('OSU_CLIENT_ID'),
   osuClientSecret: required('OSU_CLIENT_SECRET'),
   /** Must match the callback URL registered on the osu! OAuth application exactly. */

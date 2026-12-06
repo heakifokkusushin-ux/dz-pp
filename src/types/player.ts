@@ -102,9 +102,4 @@ export interface ApiPlayerProfile {
   approvedBeatmaps: number;
   /** Votes received across this player's submissions. */
   votesReceived: number;
-  /** Cumulative PP Duel earned as the stake from winning settled duels. */
-  duelPp: number;
-  /** Rank by cumulative PP Duel earned from wins. */
-  duelPpRank: number | null;
-  duelHistory: Array<{ duelId: number; createdAt: string; amount: number }>;
 }

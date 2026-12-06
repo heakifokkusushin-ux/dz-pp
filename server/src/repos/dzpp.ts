@@ -52,6 +52,7 @@ import {
   type RecomputeSummary,
   mergeBestBeatmapResults,
 } from '../domain/dzpp/recompute.js';
+import { claimLevelRushWinner } from './levelRush.js';
 
 const RANKED_JOINS =
   'FROM round_dzpp d JOIN rounds r ON r.id = d.round_id JOIN users u ON u.id = d.user_id ' +
@@ -285,6 +286,11 @@ await insertInitialDzpRewards(
   current.round_number,
   dzpRewards
 );
+
+    // Level Rush is awarded from committed competition results, never from a
+    // public profile read. Keeping this inside the finalization transaction
+    // means the winner row cannot exist without the DZPP state that earned it.
+    await claimLevelRushWinner(client);
 
     // Stamped in the same transaction as the rows, so the latch and the data can never
     // disagree about whether this round was scored.
@@ -694,6 +700,11 @@ if (previous.row_count === 0) {
     dzpRewards
   );
 }
+
+    // A first-time repair/recompute can be the authoritative operation that
+    // creates level-50 state. The singleton insert is idempotent for historical
+    // recomputes after a winner already exists.
+    await claimLevelRushWinner(client);
 
     // Covers the round that was never finalized at all, without moving the timestamp on one
     // that was.

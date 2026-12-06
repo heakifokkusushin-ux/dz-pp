@@ -56,34 +56,3 @@ describe('API read error semantics', () => {
     });
   });
 });
-
-describe('Guild API integration', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  it('sends the permanent identity, kingdom and chosen path to onboarding', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true })));
-    vi.stubGlobal('fetch', fetchMock);
-    await api.guild.onboarding('Moonwarden', 'SORCERER_KINGDOM', 'IRON');
-    expect(fetchMock).toHaveBeenCalledWith('/api/guild/onboarding', expect.objectContaining({
-      method: 'POST', credentials: 'include',
-      body: JSON.stringify({ adventurerName: 'Moonwarden', kingdom: 'SORCERER_KINGDOM', path: 'IRON' }),
-    }));
-  });
-
-  it('preserves server migration rejections without reporting success', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Migration cooldown is active.' }), { status: 400 })));
-    const result = await api.guild.travel('BAHARUTH');
-    expect(result).toEqual({ ok: false, kind: 'http', status: 400, error: 'Migration cooldown is active.' });
-  });
-
-  it('loads the sealed archive using a read-only request', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify([])));
-    vi.stubGlobal('fetch', fetchMock);
-    const result = await api.beatmapHunts.claimed('ELITE');
-    expect(result).toEqual({ ok: true, data: [] });
-    expect(fetchMock).toHaveBeenCalledWith('/api/beatmap-hunts/claimed?tier=ELITE', { credentials: 'include' });
-  });
-});

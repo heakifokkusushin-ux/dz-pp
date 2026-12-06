@@ -17,19 +17,15 @@ const HEADING: Record<Phase, { early: string; closed: string }> = {
 };
 
 const LANDING_LABEL: Record<PlatformPage, string> = {
-  landing: 'Back to Landing',
   dashboard: 'Back to Dashboard',
   submit: 'Go to Submit',
   vote: 'Go to Vote',
   search: 'Go to Search',
   rankings: 'Go to Rankings',
-  shop: 'Shop',
+  winter: 'Go to osu!Winter',
   player: 'Player',
   admin: 'Go to Admin',
   archive: 'Go to Archive',
-  compare: 'Compare Players',
-  duels: 'Go to Duels',
-  guild: 'Go to Guild',
 };
 
 interface PhaseGateProps {

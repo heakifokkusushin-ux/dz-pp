@@ -1,6 +1,5 @@
 import { get, send } from './clientCore';
 import type * as T from './types';
-import type { ShopArtwork, ShopItem } from '../components/platform/shop/shop.types';
 
 export const adminApi = {
     /** `endsAt` overrides the scheduled end of the phase being entered. */
@@ -80,77 +79,6 @@ export const adminApi = {
         "POST",
         "/admin/dzpp/recompute",
         { roundId, reason }
-      ),
-
-    /** Every Shop item for administration, including staged and retired items. */
-    shopItems: () => get<ShopItem[]>("/admin/shop/items"),
-
-    /** Creates an unpublished Shop draft. Artwork and lifecycle remain separate steps. */
-    createShopItemDraft: (body: {
-      name: string;
-      description: string;
-      category: ShopItem['category'];
-      ownershipType: ShopItem['ownershipType'];
-      displayOrder: number;
-      initialPriceDzp: number;
-    }) =>
-      send<{ ok: boolean; draft: { id: string } }>("POST", "/admin/shop/items", body),
-
-    /** All artwork records for one item, active first. */
-    shopItemAssets: (itemId: string) =>
-      get<T.ApiShopItemAsset[]>(`/admin/shop/items/${encodeURIComponent(itemId)}/assets`),
-
-    /** Adds an artwork record; it may optionally become the selected artwork. */
-    createShopItemAsset: (
-      itemId: string,
-      body: {
-        assetType: ShopArtwork['assetType'];
-        url: string;
-        altText: string;
-        frameInnerDiameterRatio: number | null;
-        isAnimated: boolean;
-        makeActive: boolean;
-      },
-    ) =>
-      send<{ ok: boolean }>(
-        "POST",
-        `/admin/shop/items/${encodeURIComponent(itemId)}/assets`,
-        body,
-      ),
-
-    /** Selects one existing artwork record as the player-facing artwork. */
-    setShopItemAssetActive: (itemId: string, assetId: string) =>
-      send<{ ok: boolean }>(
-        "PATCH",
-        `/admin/shop/items/${encodeURIComponent(itemId)}/assets/${encodeURIComponent(assetId)}/active`,
-      ),
-
-    /** Performs a validated one-way Shop lifecycle transition. */
-    updateShopItemLifecycle: (
-      itemId: string,
-      lifecycle: 'ready' | 'active' | 'retired',
-    ) =>
-      send<{ ok: boolean }>(
-        "PATCH",
-        `/admin/shop/items/${encodeURIComponent(itemId)}/lifecycle`,
-        { lifecycle },
-      ),
-
-    /** Updates editable Shop metadata. Server validates all price invariants. */
-    updateShopItem: (
-      itemId: string,
-      body: {
-        name: string;
-        description: string;
-        displayOrder: number;
-        initialPriceDzp: number;
-        currentPriceDzp: number | null;
-      }
-    ) =>
-      send<{ ok: boolean }>(
-        "PATCH",
-        `/admin/shop/items/${encodeURIComponent(itemId)}`,
-        body
       ),
 
     /** Read-only server configuration — what is set, never the secrets themselves. */

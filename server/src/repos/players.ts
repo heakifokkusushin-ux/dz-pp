@@ -3,9 +3,7 @@
  *
  * Read-only queries for the public player profile page.
  *
- * Column names are taken directly from 025_shop.sql and the existing dzpp.ts
- * queries (RankingRow, PlayerRoundRow, insertRoundDzpp*). Nothing here modifies
- * data, recomputes DZPP, or touches the Shop purchase / steal / equip flow.
+ * Profile reads for the retained osu!DZ monthly challenge and rankings features.
  *
  * Country filter: reuses RANKING_COUNTRY = 'DZ' from repo/dzpp so the rule
  * is defined in exactly one place, matching the comment in dzpp.ts §820.
@@ -48,10 +46,6 @@ export interface PlayerProfileRow {
   total_challenge_score: string;
   approved_beatmaps: number;
   votes_received: number;
-  /** Cumulative stake earned from winning settled duels. */
-  duel_pp: number;
-  duel_pp_rank: number | null;
-  duel_history: Array<{ duel_id: number; created_at: string; amount: number }>;
 }
 
 /**
@@ -68,8 +62,12 @@ export interface PlayerProfileRow {
  * here is the same number the leaderboard would show for this player.
  * No formula is recomputed: all values are read from round_dzpp.final_dzpp.
  */
-export async function getPlayerByUsername(
-  username: string,
+async function getPlayerByLookup(
+  lookupValue: string | number,
+  lookupPredicate:
+    | `lower(u.username) = lower($1)
+       AND (SELECT COUNT(*) FROM users ux WHERE lower(ux.username) = lower($1)) = 1`
+    | 'u.osu_id = $1',
 ): Promise<PlayerProfileRow | null> {
   const { rows } = await pool.query<PlayerProfileRow>(
     `WITH dz_totals AS (
@@ -117,64 +115,30 @@ export async function getPlayerByUsername(
          WHERE s.user_id = u.id AND s.status = 'approved') AS approved_beatmaps,
        (SELECT COUNT(*)::int FROM votes v
          JOIN submissions s ON s.id = v.submission_id
-         WHERE s.user_id = u.id) AS votes_received,
-       0::int AS duel_pp,
-       NULL::int AS duel_pp_rank,
-       '[]'::json AS duel_history
+         WHERE s.user_id = u.id) AS votes_received
      FROM users u
      LEFT JOIN dz_totals t ON t.user_id = u.id
-     WHERE lower(u.username) = lower($1)
+     WHERE ${lookupPredicate}
      LIMIT 1`,
-    [username, RANKING_COUNTRY],
+    [lookupValue, RANKING_COUNTRY],
   );
 
   const row = rows[0];
   if (!row) return null;
 
-  // Duels were introduced after the original profile tables. Keep the public
-  // profile readable while an older database is waiting for migration 033.
-  try {
-    const duel = await pool.query<{ duel_pp: number; duel_pp_rank: number | null }>(
-      `WITH duel_totals AS (
-         SELECT
-           l.user_id,
-           COALESCE(SUM(CASE WHEN l.transaction_type = 'payout' THEN d.stake ELSE 0 END), 0)::int AS duel_pp,
-           RANK() OVER (
-             ORDER BY COALESCE(SUM(CASE WHEN l.transaction_type = 'payout' THEN d.stake ELSE 0 END), 0) DESC
-           )::int AS duel_pp_rank
-         FROM duel_ledger l
-         JOIN duels d ON d.id = l.duel_id
-         WHERE d.status = 'settled'
-         GROUP BY l.user_id
-       )
-       SELECT duel_pp, duel_pp_rank
-       FROM duel_totals
-       WHERE user_id = $1`,
-      [row.user_id],
-    );
-    row.duel_pp = duel.rows[0]?.duel_pp ?? 0;
-    row.duel_pp_rank = duel.rows[0]?.duel_pp_rank ?? null;
-    const history = await pool.query<{ duel_id: number; created_at: string; amount: number }>(
-      `SELECT DISTINCT ON (d.id)
-         d.id AS duel_id,
-         d.created_at::text AS created_at,
-         d.stake::int AS amount
-       FROM duels d
-       JOIN duel_ledger l ON l.duel_id = d.id
-       WHERE d.status = 'settled'
-         AND l.user_id = $1
-         AND l.transaction_type = 'payout'
-       ORDER BY d.id, d.created_at ASC`,
-      [row.user_id],
-    );
-    row.duel_history = history.rows;
-  } catch {
-    row.duel_pp = 0;
-    row.duel_pp_rank = null;
-    row.duel_history = [];
-  }
-
   return row;
+}
+
+export async function getPlayerByUsername(username: string): Promise<PlayerProfileRow | null> {
+  return getPlayerByLookup(
+    username,
+    `lower(u.username) = lower($1)
+       AND (SELECT COUNT(*) FROM users ux WHERE lower(ux.username) = lower($1)) = 1`,
+  );
+}
+
+export async function getPlayerByOsuId(osuId: number): Promise<PlayerProfileRow | null> {
+  return getPlayerByLookup(osuId, 'u.osu_id = $1');
 }
 
 export async function getProfileBannerUrl(userId: number): Promise<string | null | undefined> {
@@ -193,103 +157,3 @@ export async function updateProfileBannerUrl(userId: number, bannerUrl: string):
   );
 }
 
-// ── Player owned Shop items ─────────────────────────────────────────────────
-
-export interface PlayerOwnedItemRow {
-  item_id: string;
-  name: string;
-  description: string;
-  /** Matches shop_items.category CHECK constraint values. */
-  category: string;
-  /** Matches shop_items.profile_slot CHECK constraint values, or NULL. */
-  profile_slot: string | null;
-  /** NULL when the item has no active asset (shop_item_assets.is_active). */
-  artwork_url: string | null;
-  artwork_alt_text: string | null;
-  artwork_asset_type: 'png' | 'webp' | 'gif' | 'apng' | 'svg' | null;
-  artwork_is_animated: boolean | null;
-  artwork_frame_inner_diameter_ratio: number | null;
-  acquired_at: Date;
-  season: number;
-}
-
-/**
- * All Shop items the player currently owns, for the public Collection tab.
- *
- * Two sources:
- *
- *   user_shop_items  — normal items (permanent, one row per user+item).
- *   shop_item_transfers WHERE lost_at IS NULL — the stealable title the player
- *     currently holds. The unique index shop_item_transfers_one_current_owner
- *     guarantees at most one open transfer per item, so this safely adds ≤1
- *     stealable row per item.
- *
- * The LEFT JOIN on shop_item_assets uses the same is_active = true filter that
- * the existing getShopItems query in repo/shop.ts uses, so the artwork shown
- * here is always the active asset.
- *
- * Results are ordered newest-acquired first, matching the Collection tab's
- * default display intent.
- *
- * This query NEVER touches dzp_ledger, purchase logic, steal logic, or
- * the equip state (user_profile_equipment or equivalent). It is strictly read.
- */
-export async function getPlayerOwnedItems(
-  userId: number,
-): Promise<PlayerOwnedItemRow[]> {
-  const { rows } = await pool.query<PlayerOwnedItemRow>(
-    `-- Normal items purchased by this user (permanent ownership).
-     SELECT
-       usi.item_id,
-       si.name,
-       si.description,
-       si.category,
-       si.profile_slot,
-       sia.url          AS artwork_url,
-       sia.alt_text     AS artwork_alt_text,
-       sia.asset_type AS artwork_asset_type,
-       sia.is_animated AS artwork_is_animated,
-       sia.frame_inner_diameter_ratio AS artwork_frame_inner_diameter_ratio,
-       usi.acquired_at,
-       usi.acquired_at_season AS season
-     FROM user_shop_items usi
-     JOIN shop_items si
-       ON si.id = usi.item_id
-     LEFT JOIN shop_item_assets sia
-       ON sia.item_id = usi.item_id
-      AND sia.is_active = true
-     WHERE usi.user_id = $1
-
-     UNION ALL
-
-     -- Stealable title currently held by this user (lost_at IS NULL).
-     -- The unique index shop_item_transfers_one_current_owner ensures this
-     -- returns at most one open transfer per item, so no duplicates arise.
-     SELECT
-       sit.item_id,
-       si.name,
-       si.description,
-       si.category,
-       si.profile_slot,
-       sia.url          AS artwork_url,
-       sia.alt_text     AS artwork_alt_text,
-       sia.asset_type AS artwork_asset_type,
-       sia.is_animated AS artwork_is_animated,
-       sia.frame_inner_diameter_ratio AS artwork_frame_inner_diameter_ratio,
-       sit.acquired_at,
-       sit.season
-     FROM shop_item_transfers sit
-     JOIN shop_items si
-       ON si.id = sit.item_id
-     LEFT JOIN shop_item_assets sia
-       ON sia.item_id = sit.item_id
-      AND sia.is_active = true
-     WHERE sit.user_id = $1
-       AND sit.lost_at IS NULL
-
-     ORDER BY acquired_at DESC`,
-    [userId],
-  );
-
-  return rows;
-}

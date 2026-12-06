@@ -1,3 +1,4 @@
+import { databaseConfig } from '../databaseConfig.js';
 // Migration runner.
 //
 // Applies every unapplied file in server/migrations in filename order, each
@@ -30,10 +31,17 @@ if (files.length === 0) {
   process.exit(5);
 }
 
-const pool = new pg.Pool({ connectionString: target.url, connectionTimeoutMillis: 5000 });
+const pool = new pg.Pool({ ...databaseConfig(target.url), connectionTimeoutMillis: 5000 });
+// A session advisory lock covers schema discovery, checksum validation and all
+// pending migrations. Concurrent deploys otherwise both see a migration as
+// pending and race its DDL/INSERT despite each migration's own transaction.
+const MIGRATION_LOCK_KEY = '20261008065';
+let migrationLockClient: pg.PoolClient | null = null;
 
 try {
   if (!statusOnly) {
+    migrationLockClient = await pool.connect();
+    await migrationLockClient.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK_KEY]);
     await pool.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         filename   text        PRIMARY KEY,
@@ -115,5 +123,15 @@ try {
   console.error(`      ${err instanceof Error ? err.message : String(err)}`);
   process.exitCode = 8;
 } finally {
+  if (migrationLockClient) {
+    try {
+      await migrationLockClient.query('SELECT pg_advisory_unlock($1::bigint)', [MIGRATION_LOCK_KEY]);
+    } catch (error) {
+      console.error('FAIL  migration lock release failed:', error instanceof Error ? error.message : String(error));
+      process.exitCode ||= 9;
+    } finally {
+      migrationLockClient.release();
+    }
+  }
   await pool.end();
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchOsuApi,
+  fetchPublicUser,
   isSearchStatus,
   orderHits,
   parseDifficultyId,
@@ -43,7 +44,298 @@ describe('fetchOsuApi', () => {
     const response = await promise;
 
     expect(response.status).toBe(429);
-    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries transient 5xx responses with bounded backoff', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('upstream unavailable', { status: 503 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const promise = fetchOsuApi('https://osu.ppy.sh/test');
+    await vi.runAllTimersAsync();
+    const response = await promise;
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries network failures but keeps the retry budget finite', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const promise = fetchOsuApi('https://osu.ppy.sh/test');
+    await vi.runAllTimersAsync();
+    const response = await promise;
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry non-idempotent POST requests by default', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('upstream unavailable', { status: 503 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const promise = fetchOsuApi('https://osu.ppy.sh/test', { method: 'POST' });
+    await vi.runAllTimersAsync();
+    const response = await promise;
+
+    expect(response.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('adds a per-attempt AbortSignal timeout to outbound requests', async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | null = null;
+    const fetchMock = vi.fn().mockImplementation((_input: string | URL, init?: RequestInit) => {
+      signal = init?.signal instanceof AbortSignal ? init.signal : null;
+      return Promise.resolve(new Response('{}', { status: 200 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const promise = fetchOsuApi('https://osu.ppy.sh/test');
+    await vi.runAllTimersAsync();
+    const response = await promise;
+    const capturedSignal = signal as AbortSignal | null;
+
+    expect(response.status).toBe(200);
+    expect(capturedSignal).toBeInstanceOf(AbortSignal);
+    expect(capturedSignal?.aborted).toBe(false);
+  });
+});
+
+describe('application token transport', () => {
+  it('shares client-credentials refreshes across concurrent requests and reuses the cache', async () => {
+    vi.useFakeTimers();
+    let tokenNumber = 0;
+    const fetchMock = vi.fn().mockImplementation((input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/oauth/token')) {
+        tokenNumber += 1;
+        return Promise.resolve(new Response(JSON.stringify({ access_token: `app-token-${tokenNumber}`, expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }));
+      }
+
+      const username = decodeURIComponent(url.match(/\/users\/([^/]+)\/osu$/)?.[1] ?? 'unknown');
+      const authorization = new Headers(init?.headers).get('Authorization');
+      if ((username === 'epsilon' || username === 'zeta') && authorization === 'Bearer app-token-1') {
+        return Promise.resolve(new Response('expired token', { status: 401 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ id: username.length + 100, username, country_code: 'DZ' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const firstBatch = Promise.all([
+      fetchPublicUser('alpha'),
+      fetchPublicUser('beta'),
+      fetchPublicUser('gamma'),
+    ]);
+    await vi.runAllTimersAsync();
+    const users = await firstBatch;
+
+    const cachedRequest = fetchPublicUser('delta');
+    await vi.runAllTimersAsync();
+    const cachedUser = await cachedRequest;
+
+    expect(users.map((user) => user.username)).toEqual(['alpha', 'beta', 'gamma']);
+    expect(cachedUser.username).toBe('delta');
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/oauth/token'))).toHaveLength(1);
+
+    const refreshBatch = Promise.all([
+      fetchPublicUser('epsilon'),
+      fetchPublicUser('zeta'),
+    ]);
+    await vi.runAllTimersAsync();
+    const refreshedUsers = await refreshBatch;
+
+    expect(refreshedUsers.map((user) => user.username)).toEqual(['epsilon', 'zeta']);
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/oauth/token'))).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+  });
+});
+
+describe('fetchUserScoresForDifficulty', () => {
+  it('uses the osu! all-scores endpoint and returns the verified scores on that difficulty', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockImplementation((input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/oauth/token')) {
+        return Promise.resolve(new Response(JSON.stringify({ access_token: 'scores-token', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }));
+      }
+
+      expect(url).toContain('/beatmaps/5606522/scores/users/18844163/all?');
+      expect(url).toContain('ruleset=osu');
+      expect(url).toContain('legacy_only=0');
+      return Promise.resolve(new Response(JSON.stringify({
+        scores: [
+          {
+            id: 5033728065,
+            ruleset_id: 0,
+            legacy_score_id: 3818843414,
+            legacy_total_score: 987654,
+            classic_total_score: 900000,
+            total_score: 800000,
+            accuracy: 0.9876,
+            max_combo: 1234,
+            passed: true,
+            pp: 245.5,
+            rank: 'S',
+            ended_at: '2026-10-04T12:00:00Z',
+            mods: [{ acronym: 'HD' }, { acronym: 'CL' }],
+            statistics: { miss: 1 },
+          },
+        ],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.resetModules();
+    const { fetchUserScoresForDifficulty } = await import('./osu.js');
+
+    const pending = fetchUserScoresForDifficulty(5606522, 18844163, 'osu');
+    await vi.runAllTimersAsync();
+    const scores = await pending;
+
+    expect(scores).toEqual([
+      expect.objectContaining({
+        osuScoreId: 3818843414,
+        score: 987654,
+        accuracy: 98.76,
+        maxCombo: 1234,
+        misses: 1,
+        mods: 'HD',
+        pp: 245.5,
+        beatmapId: 5606522,
+        osuUserId: 18844163,
+        ruleset: 'osu',
+      }),
+    ]);
+  });
+});
+
+describe('fetchScoreById', () => {
+  it('resolves modern lazer score ids through the ruleset-scoped score endpoint', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockImplementation((input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/oauth/token')) {
+        return Promise.resolve(new Response(JSON.stringify({ access_token: 'score-token', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }));
+      }
+
+      expect(url).toBe('https://osu.ppy.sh/api/v2/scores/osu/5033728065');
+      return Promise.resolve(new Response(JSON.stringify({
+        id: 5033728065,
+        legacy_score_id: 3818843414,
+        legacy_total_score: 1005168,
+        classic_total_score: 950000,
+        total_score: 900000,
+        score: 850000,
+        accuracy: 0.9938,
+        max_combo: 1504,
+        passed: true,
+        rank: 'S',
+        ended_at: '2026-10-04T12:00:00Z',
+        user_id: 18844163,
+        beatmap_id: 4401656,
+        mode: 'osu',
+        mods: [{ acronym: 'HD' }, { acronym: 'CL' }],
+        statistics: { miss: 0 },
+        user: { id: 18844163, username: 'Heaki' },
+        beatmap: { id: 4401656, version: "ponbot's Extra" },
+        beatmapset: { id: 2052781, title: 'Ibasho', artist: 'Artist' },
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.resetModules();
+    const { fetchScoreById } = await import('./osu.js');
+
+    const pending = fetchScoreById(5033728065);
+    await vi.runAllTimersAsync();
+    const score = await pending;
+
+    expect(score).toEqual(expect.objectContaining({
+      osuScoreId: 3818843414,
+      userId: 18844163,
+      username: 'Heaki',
+      beatmapId: 4401656,
+      score: 1005168,
+      mods: 'HD',
+      ruleset: 'osu',
+    }));
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/api/v2/scores/5033728065'))).toBe(false);
+  });
+
+  it('falls back to the legacy generic score endpoint for historical ids', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockImplementation((input: string | URL) => {
+      const url = String(input);
+      if (url.endsWith('/oauth/token')) {
+        return Promise.resolve(new Response(JSON.stringify({ access_token: 'legacy-score-token', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }));
+      }
+      if (url.endsWith('/scores/osu/12345')) return Promise.resolve(new Response('{}', { status: 404 }));
+      expect(url).toBe('https://osu.ppy.sh/api/v2/scores/12345');
+      return Promise.resolve(new Response(JSON.stringify({
+        id: 12345,
+        classic_total_score: 910000,
+        total_score: 900000,
+        score: 850000,
+        accuracy: 0.98,
+        max_combo: 900,
+        passed: true,
+        user_id: 77,
+        beatmap_id: 99,
+        mode: 'osu',
+        mods: [],
+        statistics: { count_miss: 1 },
+        user: { id: 77, username: 'Legacy' },
+        beatmap: { id: 99, version: 'Insane' },
+        beatmapset: { id: 9, title: 'Map', artist: 'Artist' },
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.resetModules();
+    const { fetchScoreById } = await import('./osu.js');
+
+    const pending = fetchScoreById(12345);
+    await vi.runAllTimersAsync();
+    const score = await pending;
+
+    expect(score.osuScoreId).toBe(12345);
+    expect(score.score).toBe(910000);
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(expect.arrayContaining([
+      'https://osu.ppy.sh/api/v2/scores/osu/12345',
+      'https://osu.ppy.sh/api/v2/scores/12345',
+    ]));
   });
 });
 

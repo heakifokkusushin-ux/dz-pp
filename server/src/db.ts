@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { env } from './env.js';
+import { databaseConfig } from './databaseConfig.js';
 
 const { Pool } = pg;
 
@@ -7,13 +8,9 @@ const { Pool } = pg;
 // surviving in the connection string someone copy-pastes into an env var —
 // if it gets trimmed, pg would otherwise fail every query with
 // "no pg_hba.conf entry". Forcing ssl here makes that impossible regardless
-// of what's in the URL. rejectUnauthorized: false matches Neon's setup
-// (their cert chain isn't in Node's default trust store in some environments).
-const isProduction = process.env.NODE_ENV === 'production';
-const useSsl = isProduction || process.env.DATABASE_SSL === 'true';
+// of what's in the URL. Certificate verification stays enabled; deployments
+// with a private CA can provide it through DATABASE_SSL_CA (PEM, with optional
+// escaped newlines) rather than disabling server identity checks.
 
 // Not yet connected — pool is created lazily so the server boots without a DB.
-export const pool = new Pool({
-  connectionString: env.databaseUrl,
-  ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
-});
+export const pool = new Pool(databaseConfig(env.databaseUrl));

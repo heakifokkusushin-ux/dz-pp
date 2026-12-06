@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-pnpm install --prefer-offline --no-frozen-lockfile
+CI=true pnpm install --config.confirmModulesPurge=false --prefer-offline --no-frozen-lockfile
