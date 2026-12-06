@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --dir server install --frozen-lockfile && pnpm build && pnpm --dir server build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --dir server install --frozen-lockfile && pnpm build && pnpm --dir server build
     # Keep schema startup-compatible even on Render plans that do not support the paid
     # pre-deploy command. The runner is checksum-guarded and idempotent, so an up-to-date
     # database is a fast no-op while a pending migration is applied before HTTP starts.
