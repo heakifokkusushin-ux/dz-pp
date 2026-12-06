@@ -2,6 +2,8 @@ services:
   - type: web
     name: osudz-web
     runtime: node
+    plan: free
+    region: frankfurt
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --dir server install --frozen-lockfile && pnpm build && pnpm --dir server build
     # Keep schema startup-compatible even on Render plans that do not support the paid
     # pre-deploy command. The runner is checksum-guarded and idempotent, so an up-to-date
