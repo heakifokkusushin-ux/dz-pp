@@ -128,7 +128,15 @@ export async function deliverWinterDiscordOutbox(): Promise<void> {
         : item.notification_kind === 'standings' ? config?.provisional_standings_enabled
           : config?.first_place_changes_enabled;
 
-      if (!config?.webhook_url || !enabled) {
+      if (!config?.webhook_url) {
+        // Keep the announcement queued until a webhook is configured. Marking
+        // it sent here would permanently discard an otherwise valid release.
+        await client.query('COMMIT');
+        console.warn(`[winter] Discord announcement ${item.id} is queued; no webhook is configured`);
+        break;
+      }
+
+      if (!enabled) {
         await client.query('UPDATE winter_discord_outbox SET sent_at=now() WHERE id=$1', [item.id]);
         await client.query('COMMIT');
         continue;
@@ -148,6 +156,7 @@ export async function deliverWinterDiscordOutbox(): Promise<void> {
 
       if (failure === null) {
         await client.query('UPDATE winter_discord_outbox SET sent_at=now(),last_error=NULL WHERE id=$1', [item.id]);
+        console.info(`[winter] Discord announcement ${item.id} (${item.notification_kind}) delivered`);
       } else {
         const attempts = item.attempts + 1;
         await client.query(
@@ -228,6 +237,7 @@ async function publishDay(dayId: string, automaticOnly = false) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;
   } finally { client.release(); }
+  console.info(`[winter] published Day ${day.day_number} for edition ${day.edition_id}`);
   return day;
 }
 

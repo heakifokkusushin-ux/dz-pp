@@ -3,6 +3,7 @@ import type { ApiWinterAdminData, ApiWinterAvailableScore, ApiWinterChat, ApiWin
 
 export const winterApi = {
   dashboard: () => get<ApiWinterDashboard>('/winter'),
+  status: () => get<ApiWinterDashboard>('/winter/status'),
   availableScores: (dayId: number) => get<{ scores: ApiWinterAvailableScore[] }>(`/winter/days/${dayId}/scores/available`),
   importScore: (dayId: number, osuScoreId: number) =>
     send<{ ok: boolean; osuScoreId: number; qualified: boolean }>('POST', `/winter/days/${dayId}/scores`, { osuScoreId }),

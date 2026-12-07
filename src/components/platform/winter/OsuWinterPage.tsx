@@ -194,6 +194,17 @@ export function OsuWinterPage({ user, onLogin }: Props) {
     return () => { live = false; };
   }, [user?.id, reload]);
 
+  // Keep release state current while the page stays open. This endpoint does
+  // not trigger player score synchronization.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void api.winter.status().then((result) => {
+        if (result.ok) setData(result.data);
+      });
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const selected = useMemo(() => data?.days.find((day) => day.id === selectedId) ?? data?.days.find((day) => day.status !== 'draft') ?? data?.days[0] ?? null, [data, selectedId]);
   const edition = data?.edition;
   const eventHasStarted = data?.days.some((day) => day.status !== 'draft') ?? false;

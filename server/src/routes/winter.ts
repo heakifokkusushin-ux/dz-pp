@@ -92,6 +92,16 @@ router.get('/', optionalAuth, syncLimit, async (req, res) => {
   }
 });
 
+// Lightweight refresh for already-open Winter pages. It updates release state
+// without repeatedly synchronizing the current player's osu! scores.
+router.get('/status', async (_req, res) => {
+  try { res.json(await getWinterDashboard(null)); }
+  catch (error) {
+    console.error('[winter] status refresh failed:', error instanceof Error ? error.message : error);
+    res.status(503).json({ error: 'Winter status is temporarily unavailable.' });
+  }
+});
+
 router.get('/updates', async (_req, res) => {
   try { res.json({ updates: await getWinterUpdates() }); }
   catch { res.status(503).json({ error: 'Winter updates are unavailable.' }); }
