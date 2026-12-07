@@ -8,6 +8,18 @@ import siteConfiguration from './.figma/make/site.json' with { type: 'json' }
 
 const configDir = path.dirname(fileURLToPath(import.meta.url))
 
+// Development/preview headers that are safe without imposing the production CSP
+// or HSTS requirements on Vite's HTTP + HMR workflow.
+const localSecurityHeaders = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Cross-Origin-Resource-Policy': 'same-site',
+  'X-Permitted-Cross-Domain-Policies': 'none',
+}
+
 // Vite config — https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // .figma/make/deploy-preview passes `--mode development` for cached-preview builds.
@@ -36,6 +48,7 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
+      headers: localSecurityHeaders,
       proxy: {
   '/api': {
     target: `http://localhost:${process.env.API_PORT ?? 3001}`,
@@ -54,6 +67,7 @@ export default defineConfig(({ mode }) => {
     preview: {
       host: '0.0.0.0',
       port: parseInt(process.env.PORT || '8443'),
+      headers: localSecurityHeaders,
     },
   }
 })

@@ -11,6 +11,13 @@ export function configureSecurityHeaders(app: Express, isProduction = process.en
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    // Keep cross-origin popups usable for external sign-in/integration flows while
+    // isolating this browsing context from unrelated opener documents.
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    // The SPA and its API are same-site. Do not enable COEP here: external osu!
+    // assets and other third-party resources have not been audited for CORP/CORS.
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
     if (isProduction) {
       // Vite development's HMR needs additional script/websocket origins. Apply
       // the production policy only to the compiled same-origin application.

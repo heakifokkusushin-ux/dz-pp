@@ -806,10 +806,14 @@ export async function updateWinterDay(dayId: string, input: {
   const beatmap = await fetchBeatmapAnyStatus(input.beatmapId);
   if (beatmap.modeInt !== 0) throw new Error('Winter supports osu! Standard beatmaps only');
   const { rows } = await pool.query(
-    `UPDATE winter_days SET beatmap_id=$2,beatmapset_id=$3,title=$4,artist=$5,mapper=$6,
+    `UPDATE winter_days d SET beatmap_id=$2,beatmapset_id=$3,title=$4,artist=$5,mapper=$6,
      difficulty_name=$7,cover_url=$8,preview_url=$9,stars=$10,beatmap_max_combo=$11,mod_requirement=$12,
      requirements=$13::jsonb,publish_mode=$14,scheduled_at=$15,schedule_overridden=$16,updated_at=now()
-     WHERE id=$1 AND status='draft' RETURNING id`,
+     FROM winter_editions e
+     WHERE d.id=$1 AND d.edition_id=e.id AND d.status='draft'
+       AND ($15::timestamptz AT TIME ZONE 'Africa/Algiers')::date = e.start_date + (d.day_number - 1)
+       AND ($16::boolean OR ($15::timestamptz AT TIME ZONE 'Africa/Algiers')::time = e.publish_time)
+     RETURNING d.id`,
     [dayId,input.beatmapId,beatmap.beatmapsetId,beatmap.title,beatmap.artist,beatmap.mapper,
      beatmap.difficultyName,beatmap.coverUrl,beatmap.previewUrl,beatmap.stars,beatmap.maxCombo,input.modRequirement,
      JSON.stringify(input.requirements),input.publishMode,input.scheduledAt,input.scheduleOverridden],
@@ -899,7 +903,7 @@ export async function getWinterDiscordConfig() {
 
 export async function getWinterAdminData() {
   const [editions, config] = await Promise.all([
-    pool.query('SELECT id,name,start_date,publish_time,status,closes_at,created_at FROM winter_editions ORDER BY created_at DESC'),
+    pool.query("SELECT id,name,to_char(start_date,'YYYY-MM-DD') AS start_date,publish_time,status,closes_at,created_at FROM winter_editions ORDER BY created_at DESC"),
     getWinterDiscordConfig(),
   ]);
   const allDays = await pool.query<WinterDay>('SELECT * FROM winter_days ORDER BY edition_id DESC,day_number');
@@ -945,7 +949,7 @@ export async function getWinterUpdates() {
 }
 
 export async function getWinterRankings() {
-  const { rows: editions } = await pool.query("SELECT id,name,start_date,publish_time,status,closes_at FROM winter_editions WHERE status IN ('live','completed') ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, created_at DESC LIMIT 1");
+  const { rows: editions } = await pool.query("SELECT id,name,to_char(start_date,'YYYY-MM-DD') AS start_date,publish_time,status,closes_at FROM winter_editions WHERE status IN ('live','completed') ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, created_at DESC LIMIT 1");
   if (!editions[0]) return { edition: null, standings: [] };
   const edition = editions[0];
   const { rows: pending } = await pool.query("SELECT id FROM winter_days WHERE edition_id=$1 AND winner_status='needs_resolution' LIMIT 1", [edition.id]);
