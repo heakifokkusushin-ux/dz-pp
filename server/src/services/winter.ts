@@ -890,7 +890,7 @@ export async function resolveWinterStandingTie(editionId: string, orderedUserIds
 
 export async function saveWinterDiscordConfig(input: { webhookUrl: string | null; clearWebhook?: boolean; dailyReleaseEnabled: boolean; provisionalStandingsEnabled: boolean; firstPlaceChangesEnabled: boolean }) {
   await pool.query(
-    `UPDATE winter_discord_config SET webhook_url=CASE WHEN $5 THEN NULL WHEN $1 IS NOT NULL THEN $1 ELSE webhook_url END,
+    `UPDATE winter_discord_config SET webhook_url=CASE WHEN $5::boolean THEN NULL WHEN $1::text IS NOT NULL THEN $1::text ELSE webhook_url END,
      daily_release_enabled=$2,provisional_standings_enabled=$3,first_place_changes_enabled=$4,updated_at=now() WHERE id=1`,
     [input.webhookUrl,input.dailyReleaseEnabled,input.provisionalStandingsEnabled,input.firstPlaceChangesEnabled,input.clearWebhook === true],
   );
