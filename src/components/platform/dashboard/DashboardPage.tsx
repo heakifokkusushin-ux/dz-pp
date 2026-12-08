@@ -45,7 +45,7 @@ function LoginNudge({ message, onLogin }: { message: string; onLogin?: () => voi
 
 function WinterUpdatesPanel({ updates, onOpen }: { updates: ApiWinterUpdate[]; onOpen: () => void }) {
   return (
-    <section className="mb-6 rounded-2xl border border-cyan-300/15 bg-[#091522]/90 p-4 sm:p-5">
+    <section className="mt-8 rounded-2xl border border-cyan-300/15 bg-[#091522]/90 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3"><div><p className="text-[9px] font-black uppercase tracking-[.24em] text-cyan-200/70">Separate event updates</p><h2 className="mt-1 text-sm font-black text-white">osu!Winter updates</h2></div><button type="button" onClick={onOpen} className="rounded-lg border border-cyan-200/20 px-3 py-2 text-[10px] font-bold text-cyan-100 hover:bg-cyan-200/5">Open osu!Winter</button></div>
       <div className="mt-3 space-y-2">{updates.slice(0,3).map((update) => <article key={update.id} className="border-l border-cyan-200/30 pl-3"><p className="whitespace-pre-wrap text-[11px] leading-5 text-slate-300">{update.content}</p><time className="mt-0.5 block text-[9px] text-slate-600">{new Date(update.createdAt).toLocaleString('en-GB', { timeZone: 'Africa/Algiers', dateStyle: 'medium', timeStyle: 'short' })}</time></article>)}{updates.length === 0 && <p className="text-[11px] text-slate-500">No Winter updates have been posted yet.</p>}</div>
     </section>
