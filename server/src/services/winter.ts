@@ -195,7 +195,6 @@ function releaseMessage(day: WinterDay) {
   const requirement = day.requirements ?? {};
   const conditions = [
     day.mod_requirement && `Mods: ${day.mod_requirement}`,
-    requirement.challengeRequirement && `Ranking: ${requirement.challengeRequirement}`,
     requirement.minAccuracy !== undefined && `Minimum accuracy: ${requirement.minAccuracy}%`,
     requirement.maxMisses !== undefined && `Maximum misses: ${requirement.maxMisses}`,
     requirement.minCombo !== undefined && `Minimum combo: ${requirement.minCombo}`,
@@ -203,7 +202,7 @@ function releaseMessage(day: WinterDay) {
     ...(requirement.requiredMods ?? []).map((mod) => `Required mod: ${mod}`),
     ...(requirement.forbiddenMods ?? []).map((mod) => `Forbidden mod: ${mod}`),
   ].filter(Boolean);
-  return `❄️ **osu!Winter — Day ${day.day_number} is available**\n**${day.artist} — ${day.title} [${day.difficulty_name}]**\nhttps://osu.ppy.sh/beatmaps/${day.beatmap_id}\n${conditions.join(' · ') || 'No additional requirements'}`;
+  return `@here\n❄️ **osu!Winter — Day ${day.day_number} is available**\n**${day.artist} — ${day.title} [${day.difficulty_name}]**\nhttps://osu.ppy.sh/beatmaps/${day.beatmap_id}\n${conditions.join(' · ') || 'No additional requirements'}`;
 }
 
 async function publishDay(dayId: string, automaticOnly = false) {
